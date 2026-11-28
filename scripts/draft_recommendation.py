@@ -128,12 +128,33 @@ def main():
     if re.search(r"\b(score|probability|likelihood|คะแนน|ความน่าจะเป็น|概率|评分)\b", text, re.I):
         problems.append("draft mentions scores/probabilities — not allowed")
 
-    # every number in the draft must appear somewhere in the input (cover % and years are exempt)
-    known = numbers(json.dumps(inp, ensure_ascii=False)) | {str(x) for x in range(0, 101)} | {"2026", "2027"}
+    # every number in the draft must be traceable to the input: the same value (33.9 == 33.90),
+    # a unit change (bn -> 亿 is x10, % points), or the gap between two input figures (e.g. 4.00 - 1.00)
+    def val(s):
+        return round(float(s.replace(",", "")), 6)
+    known_s = numbers(json.dumps(inp, ensure_ascii=False))
+    known = {val(n) for n in known_s} | set(range(0, 101)) | {2026.0, 2027.0}
+    small = sorted(k for k in known if abs(k) < 1000)[:600]
+    derived = set()
+    for k in known:
+        derived |= {round(k * 10, 6), round(k / 10, 6), round(k * 100, 6), round(k / 100, 6)}
+    for i, a in enumerate(small):
+        for b in small[i + 1:]:
+            derived.add(round(abs(a - b), 6))
     prose = json.dumps({k: v for k, v in draft.items() if k not in ("cover", "scenario_levels", "review_date")}, ensure_ascii=False)
-    unverified = sorted(n for n in numbers(prose) if n not in known and n.replace(",", "") not in known)
+    unverified = sorted({n for n in numbers(prose) if val(n) not in known and val(n) not in derived})
     if unverified:
         problems.append("numbers not found in input data (check before merging): " + ", ".join(unverified[:30]))
+    lv = draft.get("scenario_levels") or {}
+    spot = (inp["fx"].get("CNYTHB") or {}).get("last_close")
+    try:
+        levels = [lv["bear"], *lv["base"], lv["bull"]]
+        if spot and not all(abs(x / spot - 1) < 0.10 for x in levels):
+            problems.append(f"scenario_levels {levels} are more than 10% from spot {spot}")
+        if not (lv["bear"] <= lv["base"][0] <= lv["base"][1] <= lv["bull"]):
+            problems.append("scenario_levels not ordered bear <= base <= bull")
+    except Exception:
+        problems.append("scenario_levels missing or malformed")
 
     ok = not problems
     draft.update({"date": today, "status": "auto_published" if ok else "pending_approval",

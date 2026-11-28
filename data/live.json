@@ -1,1 +1,51 @@
-{"research_asof": "2026-11-28", "rows": {}}
+{
+ "research_asof": "2026-11-28",
+ "rows": {
+  "US Dollar Index (DXY)": {
+   "label": "USD Broad Index (Fed) — ใช้แทน DXY",
+   "v": "123.60",
+   "prev": "123.53",
+   "date": "2026-11-20",
+   "src": "FRED DTWEXBGS",
+   "stale": false
+  },
+  "US 10Y Treasury Yield": {
+   "label": null,
+   "v": "4.85%",
+   "prev": "4.91%",
+   "date": "2026-11-25",
+   "src": "FRED DGS10",
+   "stale": false
+  },
+  "Brent Crude": {
+   "label": null,
+   "v": "$91.80",
+   "prev": "$91.20",
+   "date": "2026-11-24",
+   "src": "FRED DCOILBRENTEU",
+   "stale": false
+  },
+  "Federal Funds Rate": {
+   "v": "3.75–4.00%",
+   "prev": null,
+   "date": "2026-11-27",
+   "src": "FRED DFEDTARL/DFEDTARU",
+   "stale": false
+  },
+  "US CPI (m/m)": {
+   "v": "+0.4% m/m",
+   "prev": "+0.6%",
+   "date": "2026-10",
+   "src": "FRED CPIAUCSL",
+   "stale": false
+  },
+  "US PCE": {
+   "v": "+0.3% m/m",
+   "prev": "+0.5%",
+   "date": "2026-10",
+   "src": "FRED PCEPI",
+   "stale": false
+  }
+ },
+ "fred_updated": "2026-11-28T13:11+07:00"
+}

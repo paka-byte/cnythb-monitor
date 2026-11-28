@@ -21,6 +21,11 @@ def main():
         fx["SPREAD"] = [[d, round((cnh[d] - cny[d]) * 10000)] for d in sorted(cny) if d in cnh]
     rec = load("recommendation.json")
     live = load("live.json", {"research_asof": "2026-11-28", "rows": {}})
+    rl = load("research_live.json")
+    if rl:  # automatically updated China/Thai figures (each already checked against its source page)
+        live.setdefault("rows", {}).update(rl.get("rows", {}))
+        live["research_asof"] = rl.get("asof") or live.get("research_asof")
+        live["research"] = {k: rl.get(k) for k in ("asof", "checked", "updated", "total", "stale")}
     cal = load("calendar.json")
     factors = load("factors.json", {"asof": "", "factors": []})
     sub = {"th": os.environ.get("BREVO_FORM_TH", ""), "zh": os.environ.get("BREVO_FORM_ZH", "")}

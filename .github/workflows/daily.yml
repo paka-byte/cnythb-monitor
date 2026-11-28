@@ -1,4 +1,4 @@
-# 07:00 Bangkok, Mon–Fri: fetch data -> rebuild site -> Gemini drafts recommendation
+# 07:00 Bangkok, Mon–Fri: fetch data (FX, FRED, China/Thai research) -> rebuild site -> Gemini drafts recommendation
 #   checks pass -> publish to site automatically (labelled "AI, not reviewed")
 #   checks fail -> keep previous recommendation and open a PR for a person to review
 name: daily-update
@@ -24,6 +24,12 @@ jobs:
       - name: Fetch US/global (FRED)
         env: { FRED_KEY: "${{ secrets.FRED_KEY }}" }
         run: python scripts/fetch_fred.py
+        continue-on-error: true
+      - name: Research update — China/Thailand/calendar (Gemini + Google Search, checked against source pages)
+        env:
+          GEMINI_KEY: "${{ secrets.GEMINI_KEY }}"
+          GEMINI_MODEL: "${{ vars.GEMINI_MODEL }}"
+        run: python scripts/fetch_research.py
         continue-on-error: true
       - name: Build site
         env:

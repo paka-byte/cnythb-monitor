@@ -36,6 +36,7 @@ Hard rules:
 8. review_date must be an ISO date after today and should follow the next HIGH impact event in the calendar.
 9. scenario_levels are illustrative CNYTHB levels for sizing cost impact (not forecasts): bear < base[0] <= base[1] < bull,
    all within about 1%–5% of the latest CNYTHB close. Do not reuse the 1-year high/low as scenario levels.
+10a. Items in research_status.stale (and notes tagged [STALE]) are out of date: never present them as current; say they are dated.
 10. If the data is too thin or stale to support a view, set action to "INSUFFICIENT DATA — HOLD CURRENT PLAN" and explain.
 Return ONLY JSON matching OUTPUT_SCHEMA."""
 
@@ -98,6 +99,7 @@ def main():
            "live_indicators": (load("live.json") or {}).get("rows", {}),
            "research_notes_asof": (load("live.json") or {}).get("research_asof"),
            "research_notes": load("research_notes.json", {}),
+           "research_status": {k: (load("research_live.json") or {}).get(k) for k in ("checked", "updated", "total", "stale")},
            "calendar": load("calendar.json"), "factors": load("factors.json", {}), "data_status": load("status.json", {}),
            "previous_recommendation": {k: prev.get(k) for k in ("date", "action", "cover", "review_date", "why", "risks")}}
     prompt = f"{RULES}\n\nOUTPUT_SCHEMA:\n{json.dumps(SCHEMA, ensure_ascii=False)}\n\nINPUT_DATA:\n{json.dumps(inp, ensure_ascii=False)}"

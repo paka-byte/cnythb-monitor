@@ -62,13 +62,29 @@ def fx_summary(fx):
     return out
 
 
+def pick_model(key):
+    """Model names change over time: ask the API which Flash models this key can use and take the newest."""
+    j = http_json("https://generativelanguage.googleapis.com/v1beta/models", params={"key": key, "pageSize": 200})
+    names = [m["name"].split("/", 1)[1] for m in j.get("models", [])
+             if "generateContent" in m.get("supportedGenerationMethods", [])]
+    bad = ("lite", "image", "tts", "live", "audio", "embedding", "thinking", "exp", "preview")
+    flash = [n for n in names if "flash" in n and not any(b in n for b in bad)] or [n for n in names if "flash" in n]
+    if not flash:
+        raise RuntimeError(f"no Flash model available to this key; models: {names[:20]}")
+    def ver(n):
+        return [int(x) for x in re.findall(r"\d+", n)] or [0]
+    choice = sorted(flash, key=ver)[-1]
+    print("Gemini model:", choice)
+    return choice
+
+
 def numbers(text):
     return set(re.findall(r"\d+(?:[.,]\d+)?", text))
 
 
 def main():
     key = env("GEMINI_KEY")
-    model = env("GEMINI_MODEL", required=False) or "gemini-2.5-flash"
+    model = env("GEMINI_MODEL", required=False) or pick_model(key)
     today = now_bkk().date().isoformat()
     prev = load("recommendation.json")
     inp = {"today": today, "fx": fx_summary(load("fx.json") or load("fx_seed.json")),

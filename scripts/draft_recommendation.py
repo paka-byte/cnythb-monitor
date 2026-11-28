@@ -12,6 +12,7 @@ Safety rules built in:
 import json
 import re
 import sys
+import time
 
 from common import DATA, env, http_json, load, now_bkk
 
@@ -73,9 +74,9 @@ def pick_model(key):
         raise RuntimeError(f"no Flash model available to this key; models: {names[:20]}")
     def ver(n):
         return [int(x) for x in re.findall(r"\d+", n)] or [0]
-    choice = sorted(flash, key=ver)[-1]
-    print("Gemini model:", choice)
-    return choice
+    ranked = sorted(flash, key=ver, reverse=True)
+    print("Gemini models to try:", ranked[:3])
+    return ranked[:3]
 
 
 def numbers(text):
@@ -84,7 +85,8 @@ def numbers(text):
 
 def main():
     key = env("GEMINI_KEY")
-    model = env("GEMINI_MODEL", required=False) or pick_model(key)
+    fixed = env("GEMINI_MODEL", required=False)
+    models = [fixed] if fixed else pick_model(key)
     today = now_bkk().date().isoformat()
     prev = load("recommendation.json")
     inp = {"today": today, "fx": fx_summary(load("fx.json") or load("fx_seed.json")),
@@ -94,9 +96,23 @@ def main():
            "calendar": load("calendar.json"), "data_status": load("status.json", {}),
            "previous_recommendation": {k: prev.get(k) for k in ("date", "action", "cover", "review_date", "why", "risks")}}
     prompt = f"{RULES}\n\nOUTPUT_SCHEMA:\n{json.dumps(SCHEMA, ensure_ascii=False)}\n\nINPUT_DATA:\n{json.dumps(inp, ensure_ascii=False)}"
-    j = http_json(MODEL_URL.format(model=model), params={"key": key}, body={
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2}})
+    j, last = None, None
+    for model in models:  # free tier is often busy (503): wait and retry, then fall back to the next model
+        for wait in (0, 20, 45):
+            time.sleep(wait)
+            try:
+                j = http_json(MODEL_URL.format(model=model), params={"key": key}, retries=1, timeout=120, body={
+                    "contents": [{"parts": [{"text": prompt}]}],
+                    "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2}})
+                break
+            except Exception as e:
+                last = e
+                print(f"{model}: {e}")
+        if j:
+            print("used model:", model)
+            break
+    if not j:
+        raise RuntimeError(f"Gemini unavailable after retries: {last}")
     text = j["candidates"][0]["content"]["parts"][0]["text"]
     draft = json.loads(text)
 

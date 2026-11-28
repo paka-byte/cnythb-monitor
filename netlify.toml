@@ -1,0 +1,10 @@
+# Site is pre-built by GitHub Actions into site/; Netlify only publishes it.
+[build]
+  publish = "site"
+  command = "echo 'prebuilt by GitHub Actions'"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"

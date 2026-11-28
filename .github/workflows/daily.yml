@@ -1,0 +1,67 @@
+# 07:00 Bangkok, Mon–Fri: fetch data -> rebuild site -> Gemini drafts recommendation
+#   checks pass -> publish to site automatically (labelled "AI, not reviewed")
+#   checks fail -> keep previous recommendation and open a PR for a person to review
+name: daily-update
+on:
+  schedule:
+    - cron: "0 0 * * 1-5"   # 00:00 UTC = 07:00 Asia/Bangkok
+  workflow_dispatch: {}
+permissions:
+  contents: write
+  pull-requests: write
+concurrency: { group: daily-update, cancel-in-progress: false }
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Fetch FX (Alpha Vantage)
+        env: { ALPHAVANTAGE_KEY: "${{ secrets.ALPHAVANTAGE_KEY }}" }
+        run: python scripts/fetch_fx.py
+        continue-on-error: true
+      - name: Fetch US/global (FRED)
+        env: { FRED_KEY: "${{ secrets.FRED_KEY }}" }
+        run: python scripts/fetch_fred.py
+        continue-on-error: true
+      - name: Build site
+        env:
+          BREVO_FORM_TH: "${{ vars.BREVO_FORM_TH }}"
+          BREVO_FORM_ZH: "${{ vars.BREVO_FORM_ZH }}"
+        run: python scripts/build.py
+      - name: Commit data + site
+        run: |
+          git config user.name "cnythb-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data site
+          git diff --cached --quiet || git commit -m "data: daily update $(TZ=Asia/Bangkok date +%F)"
+          git push
+      - name: Draft recommendation (Gemini)
+        id: draft
+        env:
+          GEMINI_KEY: "${{ secrets.GEMINI_KEY }}"
+          GEMINI_MODEL: "${{ vars.GEMINI_MODEL }}"
+        run: python scripts/draft_recommendation.py
+        continue-on-error: true
+      - name: Auto-publish (all checks passed)
+        if: steps.draft.outcome == 'success' && steps.draft.outputs.publish == 'true'
+        env:
+          BREVO_FORM_TH: "${{ vars.BREVO_FORM_TH }}"
+          BREVO_FORM_ZH: "${{ vars.BREVO_FORM_ZH }}"
+        run: |
+          python scripts/build.py
+          git add data/recommendation.json site
+          git commit -m "auto: AI recommendation $(TZ=Asia/Bangkok date +%F)"
+          git push
+      - name: Open review PR (checks failed — not published)
+        if: steps.draft.outcome == 'success' && steps.draft.outputs.publish != 'true'
+        uses: peter-evans/create-pull-request@v6
+        with:
+          branch: draft/recommendation
+          delete-branch: true
+          add-paths: data/recommendation.json
+          commit-message: "draft: recommendation ${{ github.run_id }}"
+          title: "⚠️ ร่างคำแนะนำ CNYTHB ตรวจไม่ผ่าน — รอคนตรวจ"
+          body-path: pr_body.md
+          labels: recommendation

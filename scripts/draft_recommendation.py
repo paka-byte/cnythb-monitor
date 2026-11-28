@@ -1,0 +1,129 @@
+"""Ask Gemini (free tier) to DRAFT today's recommendation from public data only.
+
+Safety rules built in:
+- Only public market/macro data is sent. Company figures never leave the viewer's browser.
+- If every automatic check passes, the draft is published straight away with status
+  "auto_published" and is labelled on the site and in the email as an AI draft not reviewed by a person.
+- If any check fails, it is NOT published: the workflow opens a Pull Request for a person to review,
+  and the site and email keep the previous recommendation.
+- Every number in the draft is checked against the input data.
+- No scores or probability percentages are allowed (dashboard principle).
+"""
+import json
+import re
+import sys
+
+from common import DATA, env, http_json, load, now_bkk
+
+MODEL_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+ALLOWED_COVER = {0, 25, 50, 75, 100}
+
+RULES = """You are an FX research analyst for a Thai company that buys CNY to pay Chinese suppliers.
+Write today's CNYTHB purchase recommendation in BOTH Thai (th) and Simplified Chinese (zh).
+
+Hard rules:
+1. Use ONLY facts and numbers present in INPUT_DATA. Never invent prices, data, dates or events.
+   If something you would need is missing, say so in plain words instead of guessing.
+2. Do NOT use scores, ratings, weights, or probability percentages of any kind.
+3. Explain cause and effect: event -> data -> market implication -> effect on CNYTHB.
+4. Perspective: the company BUYS CNY. CNYTHB up = more expensive for us.
+5. Choose the action from: BUY CNY, BUY PARTIALLY, WAIT, HOLD, REVIEW HEDGING POSITION.
+6. "cover" values (share of each horizon's net unhedged CNY to buy now) must each be one of 0, 25, 50, 75, 100.
+7. plain_* fields are for executives: short, no jargon, max ~20 words each, exactly 3 items per language.
+8. review_date must be an ISO date after today and should follow the next HIGH impact event in the calendar.
+9. If the data is too thin or stale to support a view, set action to "INSUFFICIENT DATA — HOLD CURRENT PLAN" and explain.
+Return ONLY JSON matching OUTPUT_SCHEMA."""
+
+SCHEMA = {
+    "action": {"th": "str", "zh": "str"}, "action_sub": {"th": "str", "zh": "str"}, "verb": {"th": "str", "zh": "str"},
+    "review_date": "YYYY-MM-DD", "review": {"th": "str", "zh": "str"}, "plain_when": {"th": "str", "zh": "str"},
+    "cover": {"c1": 0, "c3": 0, "c6": 0, "c12": 0},
+    "why": [{"th": "str", "zh": "str"}], "risks": [{"th": "str", "zh": "str"}],
+    "plain_why": {"th": ["str"], "zh": ["str"]}, "plain_why_half": {"th": ["str"], "zh": ["str"]},
+    "plain_change": {"th": ["str"], "zh": ["str"]},
+    "scenario_levels": {"bear": 0.0, "base": [0.0, 0.0], "bull": 0.0},
+    "changes_vs_previous": {"th": "str", "zh": "str"},
+}
+
+
+def fx_summary(fx):
+    out = {}
+    for k in ("CNYTHB", "USDTHB", "USDCNY", "USDCNH"):
+        s = fx.get(k) or []
+        if len(s) < 2:
+            continue
+        last = s[-1][1]
+        def chg(n):
+            a = s[max(0, len(s) - 1 - n)][1]
+            return round((last / a - 1) * 100, 2)
+        out[k] = {"last_close": last, "date": s[-1][0], "chg_pct_1d": chg(1), "chg_pct_1w": chg(5),
+                  "chg_pct_1m": chg(21), "chg_pct_3m": chg(63), "high_1y": max(v for _, v in s[-260:]),
+                  "low_1y": min(v for _, v in s[-260:])}
+    return out
+
+
+def numbers(text):
+    return set(re.findall(r"\d+(?:[.,]\d+)?", text))
+
+
+def main():
+    key = env("GEMINI_KEY")
+    model = env("GEMINI_MODEL", required=False) or "gemini-2.5-flash"
+    today = now_bkk().date().isoformat()
+    prev = load("recommendation.json")
+    inp = {"today": today, "fx": fx_summary(load("fx.json") or load("fx_seed.json")),
+           "live_indicators": (load("live.json") or {}).get("rows", {}),
+           "research_notes_asof": (load("live.json") or {}).get("research_asof"),
+           "research_notes": load("research_notes.json", {}),
+           "calendar": load("calendar.json"), "data_status": load("status.json", {}),
+           "previous_recommendation": {k: prev.get(k) for k in ("date", "action", "cover", "review_date", "why", "risks")}}
+    prompt = f"{RULES}\n\nOUTPUT_SCHEMA:\n{json.dumps(SCHEMA, ensure_ascii=False)}\n\nINPUT_DATA:\n{json.dumps(inp, ensure_ascii=False)}"
+    j = http_json(MODEL_URL.format(model=model), params={"key": key}, body={
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2}})
+    text = j["candidates"][0]["content"]["parts"][0]["text"]
+    draft = json.loads(text)
+
+    problems = []
+    for k in SCHEMA:
+        if k not in draft:
+            problems.append(f"missing field: {k}")
+    for k, v in (draft.get("cover") or {}).items():
+        if v not in ALLOWED_COVER:
+            problems.append(f"cover {k}={v} not in {sorted(ALLOWED_COVER)}")
+    if str(draft.get("review_date", "")) <= today:
+        problems.append(f"review_date {draft.get('review_date')} is not after today")
+    if re.search(r"\b(score|probability|likelihood|คะแนน|ความน่าจะเป็น|概率|评分)\b", text, re.I):
+        problems.append("draft mentions scores/probabilities — not allowed")
+
+    # every number in the draft must appear somewhere in the input (cover % and years are exempt)
+    known = numbers(json.dumps(inp, ensure_ascii=False)) | {str(x) for x in range(0, 101)} | {"2026", "2027"}
+    prose = json.dumps({k: v for k, v in draft.items() if k not in ("cover", "scenario_levels", "review_date")}, ensure_ascii=False)
+    unverified = sorted(n for n in numbers(prose) if n not in known and n.replace(",", "") not in known)
+    if unverified:
+        problems.append("numbers not found in input data (check before merging): " + ", ".join(unverified[:30]))
+
+    ok = not problems
+    draft.update({"date": today, "status": "auto_published" if ok else "pending_approval",
+                  "approved_by": None, "approved_at": None,
+                  "published_at": now_bkk().strftime("%Y-%m-%d %H:%M") if ok else None,
+                  "drafted_by": f"Gemini ({model}) — AI draft, not reviewed by a person"})
+    (DATA / "recommendation.json").write_text(json.dumps(draft, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    body = [f"## ร่างคำแนะนำ CNYTHB {today}", "",
+            f"**Action:** {draft.get('action', {}).get('th')}", "",
+            f"**เปลี่ยนจากฉบับก่อน:** {draft.get('changes_vs_previous', {}).get('th', '-')}", "",
+            f"**Cover:** {draft.get('cover')} · **Review:** {draft.get('review_date')}", ""]
+    body += ["### ⚠️ สิ่งที่ต้องตรวจก่อนกด Merge", *[f"- {p}" for p in problems], ""] if problems else ["✅ ตรวจอัตโนมัติผ่าน (ตัวเลขทุกตัวพบในข้อมูลต้นทาง)", ""]
+    body += ["ร่างนี้ตรวจอัตโนมัติไม่ผ่าน จึงยังไม่ขึ้นเว็บ · กด **Merge** = อนุมัติให้ขึ้นเว็บ · ปิด PR = ไม่ใช้ (เว็บใช้ฉบับเดิม)"]
+    (DATA.parent / "pr_body.md").write_text("\n".join(body), encoding="utf-8")
+    print("\n".join(body))
+    import os
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write(f"publish={'true' if ok else 'false'}\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

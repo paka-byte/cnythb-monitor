@@ -1,0 +1,7 @@
+{
+ "asof": "2026-11-28",
+ "note": "ข้อมูลวิจัยที่ทีมตรวจแล้ว (จีน/ไทย/ธนาคารกลาง) ส่งให้ Gemini ใช้ประกอบการร่าง — อัปเดตด้วยมือหรือผ่าน PR",
+ "china": {"gdp_q3_yoy": "4.5% (Q2 4.3%, cons 4.4%) NBS 19 Oct", "nbs_pmi_oct": "49.3 (prev 50.1, cons 50.0)", "cpi_oct": "0.7% y/y (prev 0.9%, cons 0.8%)", "ppi_oct": "5.7% y/y (prev 5.0%, cons 5.3%)", "retail_oct": "0.4% y/y (prev 1.1%, cons 0.8%)", "ip_oct": "4.8% y/y (prev 5.5%, cons 5.3%)", "exports_oct": "+35.2% y/y; imports +41.6%; surplus $105.3bn; Jan-Oct surplus $1.04tn", "fx_reserves_oct": "$3.4052tn", "pboc_fixing_18nov": "6.7118 (strongest since Jul 2022; ~460 pips weaker than model estimate 6.6654)", "pboc_fx_rrr": "raised 4% -> 6% effective 15 Nov 2026", "lpr_oct": "1Y 3.0% / 5Y 3.5% (17th month unchanged); Nov 20 result not verified"},
+ "thailand": {"gdp_q3_yoy": "2.9% (Q2 2.4%, cons 3.0%)", "cpi_oct": "3.90% y/y (prev 2.82%, cons 3.33%) above 1-3% target", "bot_rate": "1.00% held 28 Oct (4th hold); last cut Feb 2026", "trade_sep": "deficit $5.86bn; exports +24.0%, imports +50.4%", "current_account_q3": "+$1.4bn", "tourism_q3": "arrivals 7.06m (-5%), receipts THB359bn (+11.7%)"},
+ "us_policy": {"fed_28oct": "held 3.75-4.00% (10-2, two dissents for a hike)", "next_fomc": "8-9 Dec 2026", "market_pricing_after_oct_cpi": "25bp hike fully priced for December (CME FedWatch via CNBC, 10 Nov)"}
+}

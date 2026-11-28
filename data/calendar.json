@@ -1,0 +1,125 @@
+{
+ "asof": "2026-11-28",
+ "events": [
+  {
+   "date": "30 Nov",
+   "event": "China NBS PMI (Nov)",
+   "impact": "HIGH",
+   "status": {
+    "th": "ตามรอบปกติ",
+    "zh": "按惯例"
+   },
+   "iso": "2026-11-30"
+  },
+  {
+   "date": "1 Dec",
+   "event": "China RatingDog/Caixin Mfg PMI",
+   "impact": "MEDIUM",
+   "status": {
+    "th": "ตามรอบปกติ",
+    "zh": "按惯例"
+   },
+   "iso": "2026-12-01"
+  },
+  {
+   "date": "early Dec",
+   "event": "Thailand CPI (Nov)",
+   "impact": "MEDIUM",
+   "status": {
+    "th": "ตามรอบปกติ",
+    "zh": "按惯例"
+   },
+   "iso": null
+  },
+  {
+   "date": "4 Dec",
+   "event": "US Nonfarm Payrolls (Nov)",
+   "impact": "HIGH",
+   "status": {
+    "th": "ตามรอบปกติ — ตรวจ BLS",
+    "zh": "按惯例——请核实 BLS"
+   },
+   "iso": "2026-12-04"
+  },
+  {
+   "date": "7 Dec",
+   "event": "China FX Reserves (Nov)",
+   "impact": "LOW",
+   "status": {
+    "th": "ตามรอบปกติ",
+    "zh": "按惯例"
+   },
+   "iso": "2026-12-07"
+  },
+  {
+   "date": "~9 Dec",
+   "event": "China CPI / PPI (Nov)",
+   "impact": "MEDIUM",
+   "status": {
+    "th": "ตามรอบปกติ",
+    "zh": "按惯例"
+   },
+   "iso": null
+  },
+  {
+   "date": "10 Dec 02:00",
+   "event": "FOMC Decision (8–9 Dec)",
+   "impact": "HIGH",
+   "status": {
+    "th": "ยืนยันแล้ว",
+    "zh": "已确认"
+   },
+   "iso": "2026-12-10"
+  },
+  {
+   "date": "10 Dec 20:30",
+   "event": "US CPI (Nov)",
+   "impact": "HIGH",
+   "status": {
+    "th": "ยืนยันแล้ว (BLS)",
+    "zh": "已确认(BLS)"
+   },
+   "iso": "2026-12-10"
+  },
+  {
+   "date": "~15 Dec",
+   "event": "China GDP-proxy activity (IP/Retail, Nov)",
+   "impact": "MEDIUM",
+   "status": {
+    "th": "ตามรอบปกติ",
+    "zh": "按惯例"
+   },
+   "iso": null
+  },
+  {
+   "date": "Dec (tbc)",
+   "event": "BOT MPC Meeting",
+   "impact": "HIGH",
+   "status": {
+    "th": "INSUFFICIENT DATA — ยังไม่ได้ยืนยันวันที่",
+    "zh": "INSUFFICIENT DATA——日期未核实"
+   },
+   "iso": null
+  },
+  {
+   "date": "~21 Dec",
+   "event": "PBOC LPR Announcement",
+   "impact": "MEDIUM",
+   "status": {
+    "th": "ตามรอบปกติ (20 ธ.ค. ตรงวันอาทิตย์)",
+    "zh": "按惯例(12月20日为周日)"
+   },
+   "iso": null
+  },
+  {
+   "date": "mid-Jan",
+   "event": "China GDP (Q4 2026)",
+   "impact": "HIGH",
+   "status": {
+    "th": "ตามรอบปกติ",
+    "zh": "按惯例"
+   },
+   "iso": null
+  }
+ ]
+}

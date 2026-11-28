@@ -1,9 +1,11 @@
 {
- "asof": null,
- "checked": null,
- "updated": 0,
- "total": 21,
+ "asof": "2026-11-28",
+ "checked": "2026-11-28",
+ "updated": 1,
+ "total": 22,
  "stale": [],
  "rows": {},
- "sources": {}
+ "sources": {
+  "us_fomc": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+ }
 }

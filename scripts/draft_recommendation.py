@@ -32,7 +32,9 @@ Hard rules:
 6. "cover" values (share of each horizon's net unhedged CNY to buy now) must each be one of 0, 25, 50, 75, 100.
 7. plain_* fields are for executives: short, no jargon, max ~20 words each, exactly 3 items per language.
 8. review_date must be an ISO date after today and should follow the next HIGH impact event in the calendar.
-9. If the data is too thin or stale to support a view, set action to "INSUFFICIENT DATA — HOLD CURRENT PLAN" and explain.
+9. scenario_levels are illustrative CNYTHB levels for sizing cost impact (not forecasts): bear < base[0] <= base[1] < bull,
+   all within about 1%–5% of the latest CNYTHB close. Do not reuse the 1-year high/low as scenario levels.
+10. If the data is too thin or stale to support a view, set action to "INSUFFICIENT DATA — HOLD CURRENT PLAN" and explain.
 Return ONLY JSON matching OUTPUT_SCHEMA."""
 
 SCHEMA = {

@@ -134,7 +134,14 @@ def main():
         return round(float(s.replace(",", "")), 6)
     known_s = numbers(json.dumps(inp, ensure_ascii=False))
     known = {val(n) for n in known_s} | set(range(0, 101)) | {2026.0, 2027.0}
-    small = sorted(k for k in known if abs(k) < 1000)[:600]
+    raw = json.dumps(inp, ensure_ascii=False)
+    # gaps are allowed only between interest-rate / percentage figures (e.g. Fed 4.00% minus BOT 1.00%)
+    pcts = set()
+    for a, b in re.findall(r"(\d+(?:\.\d+)?)(?:\s*[–-]\s*(\d+(?:\.\d+)?))?\s*%", raw):
+        pcts.add(round(float(a), 6))
+        if b:
+            pcts.add(round(float(b), 6))
+    small = sorted(pcts)[:300]
     derived = set()
     for k in known:
         derived |= {round(k * 10, 6), round(k / 10, 6), round(k * 100, 6), round(k / 100, 6)}

@@ -1,18 +1,17 @@
-"""Auto-update China / Thailand / central-bank figures and unconfirmed calendar dates.
+"""Auto-update China figures (NBS) and Fed/BLS calendar dates from OFFICIAL pages — no web-search AI needed.
 
 How it stays honest
 -------------------
-1. Gemini (free tier) searches the web with Google Search grounding and proposes the latest release for each item.
-2. We do NOT trust it. For every proposed figure the script downloads the cited page itself and checks that
-   - the page really contains the headline number(s),
-   - the sentence Gemini says it read really is on the page and contains the headline number,
-   - the release date is newer than what we hold and not in the future,
-   - the number is inside a plausible range for that indicator.
-3. Passed  -> stored with its source link and release date (shown on the site, marked as automatic).
-   Failed  -> the old figure is kept; if it is older than its allowed age it is shown as STALE.
-Nothing here can invent a number: a figure that cannot be found on its source page is never used.
-Known limit: it cannot tell if Gemini picked the wrong line on a page that really contains the number
-(e.g. last month's figure). The sentence check reduces this but does not remove it.
+* The script itself downloads the official release pages (NBS English press releases, Federal Reserve FOMC calendar,
+  BLS release schedule). Gemini (plain call, no web search) is only used to READ a figure out of the page text.
+* Every figure Gemini returns is checked against the same page: the number(s) must appear on the page, the sentence
+  Gemini says it read must be on the page and contain the number, the release must be newer than what we hold, and
+  the number must be in a plausible range. Fed/BLS dates are parsed by plain code (no AI).
+* Passed -> stored with its source link (shown on the site with a "⟳" mark). Failed -> the old figure is kept and, if
+  older than its allowed age, shown as STALE.
+Items without an official page we can read automatically (Thailand, customs, SAFE, PBOC, market pricing) stay manual
+and are flagged STALE when they get old.
+Known limit: if Gemini reads the wrong line of a page that really contains the number, the check may not catch it.
 """
 import html
 import json
@@ -55,94 +54,45 @@ SPECS = [
     S("cn_fix", "china", None, "PBOC daily USD/CNY central parity (fixing): most recent value and how it compares with the market estimate", "6.7118 on 18 Nov (strongest since Jul 2022; ~460 pips weaker than model estimate 6.6654)", None, None, "", "PBOC", "2026-11-18", 10),
     S("cn_rrr", "china", None, "Any change to PBOC FX deposit reserve requirement ratio announced in the last 60 days", "FX reserve requirement ratio raised 4% -> 6% effective 15 Nov 2026", None, None, "", "PBOC", "2026-11-15", 120),
     S("cn_lpr", "china", None, "China Loan Prime Rate (1-year and 5-year) at the latest monthly fixing", "1Y 3.0% / 5Y 3.5% (Oct, 17th month unchanged); Nov 20 result not verified", None, None, "", "PBOC", "2026-10-20", 40),
-    S("us_fomc", "us", None, "Date of the next FOMC meeting and the latest Fed decision", "Fed held 3.75-4.00% on 28 Oct (10-2, two dissents for a hike); next FOMC 8-9 Dec 2026", None, None, "", "Fed", "2026-10-28", 90),
+    S("us_fomc", "us", None, "", "next FOMC meeting Dec 8-9, 2026", None, None, "", "Fed calendar", "2026-11-28", 120),
+    S("us_fedlast", "us", None, "", "Fed held 3.75-4.00% on 28 Oct (10-2, two dissents for a hike)", None, None, "", "Fed", "2026-10-28", 90),
     S("us_price", "us", None, "Market pricing for the next Fed move (CME FedWatch) as reported by a news outlet", "25bp hike fully priced for December (CME FedWatch via CNBC, 10 Nov)", None, None, "", "CME via news", "2026-11-10", 21),
 ]
 BY_ID = {s["id"]: s for s in SPECS}
-LABEL = {"cn_fix": "PBOC fixing", "cn_rrr": "PBOC FX RRR", "cn_lpr": "China LPR", "us_fomc": "FOMC", "us_price": "Fed pricing (CME)"}
+LABEL = {"us_fedlast": "Fed last decision", "cn_fix": "PBOC fixing", "cn_rrr": "PBOC FX RRR", "cn_lpr": "China LPR", "us_fomc": "FOMC", "us_price": "Fed pricing (CME)"}
 
-# Unconfirmed calendar dates we try to confirm from an official page (id is stored in calendar.json timeline)
-CAL_ASKS = {
-    "nfp": "Official release date of the US Employment Situation (nonfarm payrolls) report for November 2026 (BLS schedule)",
-    "bot_dec": "Date of the Bank of Thailand Monetary Policy Committee meeting in December 2026 (BOT calendar)",
-    "lpr_dec": "Date the PBOC publishes the December 2026 Loan Prime Rate",
-    "cn_gdp_q4": "Official release date of China's Q4 2026 GDP data (NBS release calendar), normally mid January 2027",
-    "fed_jan": "Dates of the first FOMC meeting of 2027 (Federal Reserve calendar); give the second (decision) day",
-    "bot_feb": "Date of the first Bank of Thailand MPC meeting in 2027, expected February (BOT calendar)",
-}
 TH_MON = ["", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."]
 EN_MON = ["", "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
 
 
-# ---------------------------------------------------------------- Gemini
+# ---------------------------------------------------------------- Gemini (plain call, reads text we give it)
 def pick_models(key):
     from draft_recommendation import pick_model
     fixed = env("GEMINI_MODEL", required=False)
     return [fixed] if fixed else pick_model(key)
 
 
-DEADLINE = time.time() + 9 * 60  # whole research step must finish in ~9 minutes
-
-
-class QuotaError(Exception):
-    pass
-
-
-def gemini_call(model, key, prompt):
-    """POST one grounded request; on HTTP errors raise with Google's own error message."""
-    import urllib.error
-    body = json.dumps({"contents": [{"parts": [{"text": prompt}]}], "tools": [{"google_search": {}}],
-                       "generationConfig": {"temperature": 0.1}}).encode()
-    req = urllib.request.Request(MODEL_URL.format(model=model) + "?key=" + key, data=body,
-                                 headers={"Content-Type": "application/json", "User-Agent": "cnythb-monitor/1.0"})
-    try:
-        with urllib.request.urlopen(req, timeout=120) as r:
-            return json.loads(r.read().decode())
-    except urllib.error.HTTPError as e:
-        try:
-            msg = json.loads(e.read().decode()).get("error", {}).get("message", "")
-        except Exception:
-            msg = ""
-        if e.code == 429:
-            raise QuotaError(f"HTTP 429 from {model}: {msg[:400]}")
-        raise RuntimeError(f"HTTP {e.code} from {model}: {msg[:300]}")
-
-
-DEADLINE = time.time() + 9 * 60  # whole research step must finish in ~9 minutes
-QUOTA_HIT = []
+DEADLINE = time.time() + 9 * 60
 
 
 def ask_gemini(key, models, prompt):
-    """One grounded call. Returns (parsed_json_or_None, grounding_urls).
-    A 429 means the free quota for Google Search grounding is used up or not included: stop, do not hammer."""
     last = None
-    if len(QUOTA_HIT) >= 2:
-        return None, []
-    for model in models[:2]:
+    for model in models[:3]:
         for wait in (0, 20):
             if time.time() > DEADLINE:
-                print("  time budget used up — skipping")
-                return None, []
+                print("  time budget used up")
+                return None
             time.sleep(wait)
             try:
-                j = gemini_call(model, key, prompt)
-                cand = j["candidates"][0]
-                text = "".join(p.get("text", "") for p in cand["content"]["parts"])
-                urls = [c["web"]["uri"] for c in cand.get("groundingMetadata", {}).get("groundingChunks", []) if "web" in c]
-                m = re.search(r"\[.*\]", text, re.S)
-                if not m:
-                    raise ValueError("no JSON array in answer")
-                return json.loads(m.group(0)), urls
-            except QuotaError as e:
-                print(f"  {e}")
-                QUOTA_HIT.append(model)
-                last = e
-                break  # same quota applies to retries of this model; try the next model once
+                j = http_json(MODEL_URL.format(model=model), params={"key": key}, retries=1, timeout=90, body={
+                    "contents": [{"parts": [{"text": prompt}]}],
+                    "generationConfig": {"responseMimeType": "application/json", "temperature": 0.0}})
+                return json.loads(j["candidates"][0]["content"]["parts"][0]["text"])
             except Exception as e:  # noqa: BLE001
                 last = e
-                print(f"  {model}: {e}")
-    print("  Gemini gave no usable answer:", last)
-    return None, []
+                print(f"  {model}: {str(e)[:200]}")
+    print("  Gemini gave no usable answer:", str(last)[:200])
+    return None
 
 
 # ---------------------------------------------------------------- page checks
@@ -224,116 +174,170 @@ def sig_ok(text, page_nums):
     return all(round(float(n), 6) in page_nums for n in sig)
 
 
-# ---------------------------------------------------------------- research items
-def prompt_for(specs, cur, today):
-    lines = []
-    for s in specs:
-        c = cur[s["id"]]
-        lines.append({"id": s["id"], "what": s["ask"], "currently_held": c["v"] + (f" (previous {c['prev']})" if c.get("prev") else ""),
-                      "held_release_date": c["published"], "table_row": bool(s["row"])})
-    return f"""You are a data researcher. Today is {today}. Use Google Search to check whether a NEWER official release exists for each item below.
-Rules:
-- Only report a figure you actually read on a web page. Never estimate or recall from memory. If there is no newer release than held_release_date, answer {{"id":"...","unchanged":true}}.
-- Prefer official sources (stats.gov.cn, customs.gov.cn, safe.gov.cn, pbc.gov.cn, bot.or.th, commerce.go.th, nesdc.go.th, federalreserve.gov, bls.gov); otherwise a major news site whose page is openly readable (Reuters/Bloomberg are often blocked, prefer Xinhua, China Daily, Nation Thailand, Bangkok Post, CNBC).
-- "published" = the date the figure was officially released (YYYY-MM-DD).
-- "v" is the headline number only, in the format of currently_held (e.g. "49.3", "0.7%"). No period labels in v.
-- "prev"/"cons": previous period figure and market consensus ONLY if they appear on the same page, otherwise null.
-- "evidence": one sentence copied word-for-word from the page that contains the number in v (max 30 words).
-- "url": the exact address of that page (not a search or redirect link).
-- "label": short period/date label like "Nov · 30 Nov" or "Q4 · 15 Jan".
-- For items with table_row true also give "note": {{"th": "...", "zh": "..."}} (max 14 words each, plain language) and "dir": effect on CNYTHB for a company BUYING CNY: "up" = pushes CNYTHB up (more expensive), "dn" = pushes it down, "mix" = unclear.
-Return ONLY a JSON array, one object per id:
-[{{"id":"","unchanged":false,"v":"","prev":null,"cons":null,"published":"YYYY-MM-DD","label":"","url":"","evidence":"","note":{{"th":"","zh":""}},"dir":"mix"}}]
+# ---------------------------------------------------------------- NBS (official English press releases)
+NBS_INDEX = "https://www.stats.gov.cn/english/PressRelease/"
+# id -> (regex the release title must match, regex the page text must contain)
+NBS = {
+    "cn_gdp": (r"national economy", r"quarter"),
+    "cn_pmi": (r"purchasing managers", r"manufacturing"),
+    "cn_cpi": (r"consumer price index", r"year on year"),
+    "cn_ppi": (r"producer price", r"year on year"),
+    "cn_retail": (r"total retail sales", r"year on year|year-on-year"),
+    "cn_ip": (r"industrial production operation", r"year on year|year-on-year"),
+    "cn_home": (r"sales prices of commercial residential", r"year on year|year-on-year"),
+}
+MON3 = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+_RAW = {}
 
-ITEMS:
-{json.dumps(lines, ensure_ascii=False)}"""
+
+def fetch_raw(url):
+    if url in _RAW:
+        return _RAW[url]
+    txt = ""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html,*/*", "Accept-Encoding": "identity"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            txt = r.read(3_000_000).decode("utf-8", errors="replace")
+    except Exception as e:  # noqa: BLE001
+        print(f"    fetch failed {url[:90]}: {str(e)[:100]}")
+    _RAW[url] = txt
+    return txt
+
+
+def nbs_links():
+    """Release links on the NBS index: [(release_date, url, context_text)], newest first."""
+    import urllib.parse
+    raw = fetch_raw(NBS_INDEX)
+    out, seen = [], set()
+    for m in re.finditer(r'href="([^"]*?(\d{6})/t(\d{8})_\d+\.html)"', raw):
+        url = urllib.parse.urljoin(NBS_INDEX, m.group(1))
+        if url in seen:
+            continue
+        seen.add(url)
+        ctx = html.unescape(re.sub(r"(?s)<[^>]+>", " ", raw[max(0, m.start() - 250): m.end() + 350]))
+        d = m.group(3)
+        out.append((f"{d[:4]}-{d[4:6]}-{d[6:]}", url, re.sub(r"\s+", " ", ctx)))
+    out.sort(reverse=True)
+    return out
 
 
 def run_research(key, models, today, state):
     cur = {s["id"]: state.get(s["id"]) or {k: s[k] for k in ("v", "prev", "cons", "date", "src", "published")} for s in SPECS}
+    links = nbs_links()
+    print(f"NBS index: {len(links)} release links found")
     ok_n = fail_n = 0
-    groups = [[s for s in SPECS if s["id"].startswith("cn_") and s["row"]],
-              [s for s in SPECS if s["id"].startswith("th_")],
-              [s for s in SPECS if not s["row"]]]
-    called_ok = False
-    for g in groups:
-        print("asking Gemini about:", [s["id"] for s in g])
-        arr, urls = ask_gemini(key, models, prompt_for(g, cur, today))
-        if arr is None:
+    for sid, (title_re, must_re) in NBS.items():
+        spec, held = BY_ID[sid], cur[sid]
+        cands = [(d, u) for d, u, ctx in links if re.search(title_re, ctx, re.I) and d > held["published"]][:3]
+        if not cands:
+            print(f"  {sid}: no newer release on the index")
             continue
-        called_ok = True
-        for it in arr:
-            spec = BY_ID.get(it.get("id"))
-            if not spec or it.get("unchanged"):
+        done = False
+        for d, url in cands:
+            page = fetch_page(url)
+            if not page or not re.search(must_re, page, re.I) or not re.search(title_re, page[:700], re.I):
                 continue
-            ok, why, url = verify(it, spec, cur[spec["id"]]["published"], today, urls)
-            print(f"  {spec['id']}: {'ACCEPT' if ok else 'reject'} — {why}")
+            prompt = f"""Read this official release text and extract the headline figure. Today is {today}.
+WHAT: {spec['ask']}
+Return ONLY JSON: {{"v":"headline number in the same format as {held['v']!r}","prev":"previous period figure if the text states it else null","period":"short period label like Oct, Nov or Q4",
+"evidence":"one sentence copied word-for-word from the text that contains the number in v (max 30 words)",
+"note":{{"th":"max 14 words, plain Thai: what it means for CNYTHB for a company buying CNY","zh":"same in Simplified Chinese"}},"dir":"up|dn|mix"}}
+dir: "up" = pushes CNYTHB up (more expensive for the buyer), "dn" = pushes it down, "mix" = unclear. If the text does not contain this indicator return {{"none":true}}.
+TEXT:
+{page[:9000]}"""
+            it = ask_gemini(key, models, prompt)
+            if not it or it.get("none"):
+                continue
+            period = str(it.get("period", "")).strip()[:12]
+            held_period = (held.get("date") or "").split("·")[0].strip()[:3].lower()
+            if str(it.get("v", "")).strip() == held["v"] and period[:3].lower() == held_period:
+                print(f"  {sid}: same figure as held — no change")
+                done = True
+                break
+            it.update({"published": d, "url": url})
+            ok, why, used = verify(it, spec, held["published"], today, [])
+            print(f"  {sid}: {'ACCEPT' if ok else 'reject'} — {why}")
             if not ok:
                 fail_n += 1
                 continue
-            page_nums = page_numbers(fetch_page(url))
-            new = {"v": str(it["v"]).strip(), "published": str(it["published"])[:10], "url": url, "auto": True,
-                   "prev": it.get("prev") if it.get("prev") and sig_ok(str(it["prev"]), page_nums) else None,
-                   "cons": it.get("cons") if it.get("cons") and sig_ok(str(it["cons"]), page_nums) else None,
-                   "date": (it.get("label") or str(it["published"])[:10])[:30], "src": spec["src"], "checked": str(today)}
-            if spec["row"] and isinstance(it.get("note"), dict) and it.get("dir") in ("up", "dn", "mix"):
-                new["note"] = {"th": str(it["note"].get("th", ""))[:160], "zh": str(it["note"].get("zh", ""))[:160]}
-                new["dir"] = it["dir"]
-            state[spec["id"]] = new
-            cur[spec["id"]] = new
+            nums = page_numbers(page)
+            dd = date.fromisoformat(d)
+            state[sid] = {"v": str(it["v"]).strip(), "published": d, "url": used, "auto": True, "checked": str(today),
+                          "prev": it.get("prev") if it.get("prev") and sig_ok(str(it["prev"]), nums) else None, "cons": None,
+                          "date": f"{period} · {dd.day} {MON3[dd.month]}", "src": spec["src"]}
+            if isinstance(it.get("note"), dict) and it.get("dir") in ("up", "dn", "mix"):
+                state[sid]["note"] = {"th": str(it["note"].get("th", ""))[:160], "zh": str(it["note"].get("zh", ""))[:160]}
+                state[sid]["dir"] = it["dir"]
             ok_n += 1
-    return called_ok, ok_n, fail_n
+            done = True
+            break
+    return len(links) > 0, ok_n, fail_n
 
 
-# ---------------------------------------------------------------- calendar dates
-def date_on_page(d, quote_alnum, page_alnum):
-    """The confirmed day and month must both appear in the evidence sentence, and that sentence on the page."""
-    if quote_alnum not in page_alnum:
-        return False
-    month_en = EN_MON[d.month][:3]
-    has_month = month_en in quote_alnum or f"{d.month}月" in quote_alnum or EN_MON[d.month] in quote_alnum
-    return has_month and re.search(rf"\b{d.day}\b|{d.day}日", quote_alnum) is not None
+# ---------------------------------------------------------------- Fed / BLS (plain parsing, no AI)
+MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
 
 
-def run_calendar(key, models, today):
+def fomc_meetings():
+    """{year: [(month, first_day, last_day)]} parsed from the Federal Reserve calendar page text."""
+    page = fetch_page("https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm")
+    out = {}
+    for m in re.finditer(r"(20\d\d)\s+FOMC\s+Meetings(.*?)(?=20\d\d\s+FOMC\s+Meetings|Last Update|$)", page, re.S | re.I):
+        yr = int(m.group(1))
+        for mo, a, b in re.findall(r"(January|February|March|April|May|June|July|August|September|October|November|December)\s*(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?", m.group(2)):
+            out.setdefault(yr, []).append((MONTHS.index(mo.lower()) + 1, int(a), int(b or a)))
+    return out
+
+
+def bls_empsit():
+    """[(release_date, reference 'Month YYYY')] from the BLS Employment Situation schedule."""
+    page = fetch_page("https://www.bls.gov/schedule/news_release/empsit.htm")
+    out = []
+    for ref, mo, d, y in re.findall(r"((?:January|February|March|April|May|June|July|August|September|October|November|December) \d{4})\s+(\w{3})\.?\s+(\d{1,2}),\s+(\d{4})", page):
+        try:
+            out.append((date(int(y), [m[:3] for m in MONTHS].index(mo.lower()[:3]) + 1, int(d)), ref))
+        except ValueError:
+            pass
+    return out
+
+
+def run_calendar(today, state):
+    """Confirm calendar dates and refresh the next-FOMC note from official pages. Returns number of changes."""
+    n = 0
     cal = load("calendar.json")
     tl = cal.get("timeline", [])
-    asks = [e for e in tl if e.get("id") in CAL_ASKS and not e.get("confirmed")]
-    if not asks:
-        return 0
-    items = [{"id": e["id"], "what": CAL_ASKS[e["id"]], "currently_assumed": e.get("iso")} for e in asks]
-    prompt = f"""Today is {today}. Use Google Search to find the OFFICIAL scheduled date for each event. Report only dates you read on an official calendar page.
-If you cannot find an official date, return {{"id":"...","unchanged":true}}.
-Return ONLY a JSON array: [{{"id":"","unchanged":false,"date":"YYYY-MM-DD","url":"exact page address","evidence":"one sentence copied word-for-word from the page that states the date (max 30 words)"}}]
-EVENTS: {json.dumps(items, ensure_ascii=False)}"""
-    arr, urls = ask_gemini(key, models, prompt)
-    n = 0
-    for it in arr or []:
-        e = next((x for x in asks if x["id"] == it.get("id")), None)
-        if not e or it.get("unchanged"):
-            continue
-        try:
-            d = date.fromisoformat(str(it.get("date"))[:10])
-            anchor = date.fromisoformat(e["iso"]) if e.get("iso") else None
-        except Exception:
-            continue
-        near = anchor is None or abs((d - anchor).days) <= 21
-        q = alnum(it.get("evidence", ""))
-        good = near and d >= today
-        if good:
-            good = False
-            for url in dict.fromkeys([it.get("url")] + urls[:4]):
-                page = fetch_page(url) if url else ""
-                if page and date_on_page(d, q, alnum(page)):
-                    good = True
-                    break
-        print(f"  calendar {e['id']} -> {d}: {'ACCEPT' if good else 'reject'}")
-        if good:
-            yr = f" {d.year}" if d.year != today.year else ""
-            e["iso"] = d.isoformat()
-            e["confirmed"] = True
-            e["when"] = {"th": f"{d.day} {TH_MON[d.month]}{yr}", "zh": (f"{d.year}年" if yr else "") + f"{d.month}月{d.day}日"}
+    meet = fomc_meetings()
+    flat = sorted(date(y, mo, last) for y, lst in meet.items() for mo, first, last in lst)
+    upcoming = [d for d in flat if d >= today - timedelta(days=1)]
+    if upcoming:
+        nxt = next(((y, mo, first, last) for y, lst in sorted(meet.items()) for mo, first, last in lst if date(y, mo, last) == upcoming[0]), None)
+        if nxt:
+            y, mo, first, last = nxt
+            txt = f"next FOMC meeting {MON3[mo]} {first}-{last}, {y}" if first != last else f"next FOMC meeting {MON3[mo]} {first}, {y}"
+            if state.get("us_fomc", {}).get("v") != txt:
+                state["us_fomc"] = {"v": txt, "prev": None, "cons": None, "date": "", "src": "Fed calendar", "published": str(today),
+                                    "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm", "auto": True, "checked": str(today)}
+                n += 1
+    def fix(e, d, hhmm=""):
+        nonlocal n
+        yr = f" {d.year}" if d.year != today.year else ""
+        when = {"th": f"{d.day} {TH_MON[d.month]}{yr}" + (f" {hhmm}" if hhmm else ""), "zh": (f"{d.year}年" if yr else "") + f"{d.month}月{d.day}日" + (f" {hhmm}" if hhmm else "")}
+        if e.get("iso") != d.isoformat() or not e.get("confirmed"):
+            e.update({"iso": d.isoformat(), "confirmed": True, "when": when})
             n += 1
+    for e in tl:
+        if e.get("confirmed"):
+            continue
+        if e.get("id") == "fed_jan" and 2027 in meet:  # decision 14:00 New York = 02:00 next day in Bangkok
+            jan = [x for x in meet[2027] if x[0] == 1]
+            if jan:
+                dec_day = date(2027, 1, jan[0][2]) + timedelta(days=1)
+                fix(e, dec_day, "02:00")
+        if e.get("id") == "nfp":
+            anchor = date.fromisoformat(e["iso"]) if e.get("iso") else None
+            rows = [(d, ref) for d, ref in bls_empsit() if d >= today and (anchor is None or abs((d - anchor).days) <= 14)]
+            if rows:
+                fix(e, min(rows)[0], "20:30")
     if n:
         keys, last = [], "0000"
         for x in tl:  # undated events keep the position of the dated event before them
@@ -385,16 +389,16 @@ def main():
     today = now_bkk().date()
     state = load("research_state.json", {}) or {}
     models = pick_models(key)
-    called, ok_n, fail_n = run_research(key, models, today, state)
+    reached, ok_n, fail_n = run_research(key, models, today, state)
     cal_n = 0
     try:
-        cal_n = run_calendar(key, models, today)
+        cal_n = run_calendar(today, state)
     except Exception as e:  # noqa: BLE001
         print("calendar step failed:", e)
-    write_outputs(state, today, called)
-    set_status("research", called, f"{ok_n} figures updated, {fail_n} rejected by checks, {cal_n} calendar dates confirmed")
-    print(f"done: {ok_n} updated, {fail_n} rejected, {cal_n} dates confirmed")
-    return 0 if called else 1
+    write_outputs(state, today, reached)
+    set_status("research", reached, f"{ok_n} China figures updated, {fail_n} rejected by checks, {cal_n} calendar/FOMC items updated")
+    print(f"done: {ok_n} updated, {fail_n} rejected, {cal_n} calendar/FOMC items updated")
+    return 0 if reached else 1
 
 
 if __name__ == "__main__":

@@ -177,7 +177,8 @@ def main():
             f"**เปลี่ยนจากฉบับก่อน:** {draft.get('changes_vs_previous', {}).get('th', '-')}", "",
             f"**Cover:** {draft.get('cover')} · **Review:** {draft.get('review_date')}", ""]
     body += ["### ⚠️ สิ่งที่ต้องตรวจก่อนกด Merge", *[f"- {p}" for p in problems], ""] if problems else ["✅ ตรวจอัตโนมัติผ่าน (ตัวเลขทุกตัวพบในข้อมูลต้นทาง)", ""]
-    body += ["ร่างนี้ตรวจอัตโนมัติไม่ผ่าน จึงยังไม่ขึ้นเว็บ · กด **Merge** = อนุมัติให้ขึ้นเว็บ · ปิด PR = ไม่ใช้ (เว็บใช้ฉบับเดิม)"]
+    if problems:
+        body += ["ร่างนี้ตรวจอัตโนมัติไม่ผ่าน จึงยังไม่ขึ้นเว็บ · กด **Merge** = อนุมัติให้ขึ้นเว็บ · ปิด PR = ไม่ใช้ (เว็บใช้ฉบับเดิม)"]
     (DATA.parent / "pr_body.md").write_text("\n".join(body), encoding="utf-8")
     print("\n".join(body))
     import os

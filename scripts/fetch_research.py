@@ -81,17 +81,51 @@ def pick_models(key):
     return [fixed] if fixed else pick_model(key)
 
 
+DEADLINE = time.time() + 9 * 60  # whole research step must finish in ~9 minutes
+
+
+class QuotaError(Exception):
+    pass
+
+
+def gemini_call(model, key, prompt):
+    """POST one grounded request; on HTTP errors raise with Google's own error message."""
+    import urllib.error
+    body = json.dumps({"contents": [{"parts": [{"text": prompt}]}], "tools": [{"google_search": {}}],
+                       "generationConfig": {"temperature": 0.1}}).encode()
+    req = urllib.request.Request(MODEL_URL.format(model=model) + "?key=" + key, data=body,
+                                 headers={"Content-Type": "application/json", "User-Agent": "cnythb-monitor/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            return json.loads(r.read().decode())
+    except urllib.error.HTTPError as e:
+        try:
+            msg = json.loads(e.read().decode()).get("error", {}).get("message", "")
+        except Exception:
+            msg = ""
+        if e.code == 429:
+            raise QuotaError(f"HTTP 429 from {model}: {msg[:400]}")
+        raise RuntimeError(f"HTTP {e.code} from {model}: {msg[:300]}")
+
+
+DEADLINE = time.time() + 9 * 60  # whole research step must finish in ~9 minutes
+QUOTA_HIT = []
+
+
 def ask_gemini(key, models, prompt):
-    """One grounded call. Returns (parsed_json_or_None, grounding_urls)."""
+    """One grounded call. Returns (parsed_json_or_None, grounding_urls).
+    A 429 means the free quota for Google Search grounding is used up or not included: stop, do not hammer."""
     last = None
-    for model in models:
-        for wait in (0, 20, 45):
+    if len(QUOTA_HIT) >= 2:
+        return None, []
+    for model in models[:2]:
+        for wait in (0, 20):
+            if time.time() > DEADLINE:
+                print("  time budget used up — skipping")
+                return None, []
             time.sleep(wait)
             try:
-                j = http_json(MODEL_URL.format(model=model), params={"key": key}, retries=1, timeout=180, body={
-                    "contents": [{"parts": [{"text": prompt}]}],
-                    "tools": [{"google_search": {}}],
-                    "generationConfig": {"temperature": 0.1}})
+                j = gemini_call(model, key, prompt)
                 cand = j["candidates"][0]
                 text = "".join(p.get("text", "") for p in cand["content"]["parts"])
                 urls = [c["web"]["uri"] for c in cand.get("groundingMetadata", {}).get("groundingChunks", []) if "web" in c]
@@ -99,6 +133,11 @@ def ask_gemini(key, models, prompt):
                 if not m:
                     raise ValueError("no JSON array in answer")
                 return json.loads(m.group(0)), urls
+            except QuotaError as e:
+                print(f"  {e}")
+                QUOTA_HIT.append(model)
+                last = e
+                break  # same quota applies to retries of this model; try the next model once
             except Exception as e:  # noqa: BLE001
                 last = e
                 print(f"  {model}: {e}")

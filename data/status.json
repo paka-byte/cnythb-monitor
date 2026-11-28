@@ -2,11 +2,16 @@
  "fx": {
   "ok": true,
   "detail": "last close 2026-11-27",
-  "at": "2026-11-28T13:24+07:00"
+  "at": "2026-11-28T14:06+07:00"
  },
  "fred": {
   "ok": true,
   "detail": "ok",
-  "at": "2026-11-28T13:24+07:00"
+  "at": "2026-11-28T14:06+07:00"
+ },
+ "research": {
+  "ok": false,
+  "detail": "0 figures updated, 0 rejected by checks, 0 calendar dates confirmed",
+  "at": "2026-11-28T14:20+07:00"
  }
 }

@@ -22,11 +22,12 @@ def main():
     rec = load("recommendation.json")
     live = load("live.json", {"research_asof": "2026-11-28", "rows": {}})
     cal = load("calendar.json")
+    factors = load("factors.json", {"asof": "", "factors": []})
     sub = {"th": os.environ.get("BREVO_FORM_TH", ""), "zh": os.environ.get("BREVO_FORM_ZH", "")}
     built = now_bkk().strftime("%Y-%m-%d %H:%M") + " (BKK)"
 
     html = (ROOT / "templates" / "dashboard.html").read_text(encoding="utf-8")
-    for k, v in {"__DATA__": fx, "__REC__": rec, "__LIVE__": live, "__CAL__": cal, "__SUB__": sub, "__BUILT__": built}.items():
+    for k, v in {"__DATA__": fx, "__REC__": rec, "__LIVE__": live, "__CAL__": cal, "__SUB__": sub, "__FACTORS__": factors, "__BUILT__": built}.items():
         assert k in html, f"placeholder {k} missing from template"
         html = html.replace(k, js(v))
     SITE.mkdir(exist_ok=True)

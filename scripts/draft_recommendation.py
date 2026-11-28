@@ -30,6 +30,8 @@ Hard rules:
 4. Perspective: the company BUYS CNY. CNYTHB up = more expensive for us.
 5. Choose the action from: BUY CNY, BUY PARTIALLY, WAIT, HOLD, REVIEW HEDGING POSITION.
 6. "cover" values (share of each horizon's net unhedged CNY to buy now) must each be one of 0, 25, 50, 75, 100.
+7a. factors: 5-6 drivers of CNYTHB for executives; effect "up" = makes CNY more expensive for us, "down" = cheaper, "mixed" = unclear.
+    Start from INPUT_DATA.factors and update "now" with the latest data only.
 7. plain_* fields are for executives: short, no jargon, max ~20 words each, exactly 3 items per language.
 8. review_date must be an ISO date after today and should follow the next HIGH impact event in the calendar.
 9. scenario_levels are illustrative CNYTHB levels for sizing cost impact (not forecasts): bear < base[0] <= base[1] < bull,
@@ -46,6 +48,7 @@ SCHEMA = {
     "plain_change": {"th": ["str"], "zh": ["str"]},
     "scenario_levels": {"bear": 0.0, "base": [0.0, 0.0], "bull": 0.0},
     "changes_vs_previous": {"th": "str", "zh": "str"},
+    "factors": [{"name": {"th": "str", "zh": "str"}, "now": {"th": "str", "zh": "str"}, "effect": "up|down|mixed"}],
 }
 
 
@@ -95,7 +98,7 @@ def main():
            "live_indicators": (load("live.json") or {}).get("rows", {}),
            "research_notes_asof": (load("live.json") or {}).get("research_asof"),
            "research_notes": load("research_notes.json", {}),
-           "calendar": load("calendar.json"), "data_status": load("status.json", {}),
+           "calendar": load("calendar.json"), "factors": load("factors.json", {}), "data_status": load("status.json", {}),
            "previous_recommendation": {k: prev.get(k) for k in ("date", "action", "cover", "review_date", "why", "risks")}}
     prompt = f"{RULES}\n\nOUTPUT_SCHEMA:\n{json.dumps(SCHEMA, ensure_ascii=False)}\n\nINPUT_DATA:\n{json.dumps(inp, ensure_ascii=False)}"
     j, last = None, None

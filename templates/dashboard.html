@@ -103,6 +103,7 @@ footer ul{padding-left:18px}
 .ex .if{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--panel2);border-radius:8px;padding:12px 14px;font-size:16px}
 .ex .when{margin-top:14px;background:#2a2010;border:1px solid var(--amb);border-radius:10px;padding:14px 16px;font-size:17px}
 .ex #chart{height:220px}
+.ex .tl{display:grid;gap:0;margin-top:6px}.ex .tli{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;padding:10px 0 10px 12px;border-left:3px solid var(--line)}.ex .tli.hi{border-left-color:var(--amb)}.ex .tlw{font-size:14px;color:var(--amb)}@media(max-width:600px){.ex .tli{grid-template-columns:minmax(0,1fr);gap:2px}}
 .ex .more{margin-top:16px;background:var(--blu);color:#04101f;border:0;border-radius:8px;padding:12px 18px;font:inherit;font-weight:700;min-height:44px;cursor:pointer}
 @media(prefers-reduced-motion:no-preference){.act{animation:in .5s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
 </style>
@@ -132,6 +133,7 @@ const LIVE = __LIVE__;
 const BUILT = __BUILT__;
 const CALJ = __CAL__;
 const SUB = __SUB__;
+const FACT = (REC.factors && REC.factors.length) ? {asof: REC.date, factors: REC.factors} : __FACTORS__;
 let L = 'th';
 try { const s = localStorage.getItem('cnythb-lang'); if (s === 'zh' || s === 'th') L = s; } catch (e) {}
 const T = o => (o && typeof o === 'object' && 'th' in o) ? o[L] : o;
@@ -549,6 +551,15 @@ function execView() {
    <div id="chart" style="margin-top:14px"></div></div>
   <div class="two"><div class="panel"><h2>${W.why}</h2><ul>${W.w.map(x=>`<li>${x}</li>`).join('')}</ul></div>
    <div class="panel"><h2>${W.whyHalf}</h2><ul>${W.h.map(x=>`<li>${x}</li>`).join('')}</ul></div></div>
+  <div class="panel" style="margin-top:14px"><h2>${th?'ปัจจัยที่ใช้พิจารณา':'考虑因素'}</h2>
+   <div class="ifs">${FACT.factors.map(f => { const c = f.effect==='up'?'up':f.effect==='down'?'dn':'flat'; const lab = f.effect==='up'?(th?'▲ หยวนแพงขึ้น':'▲ 人民币变贵'):f.effect==='down'?(th?'▼ หยวนถูกลง':'▼ 人民币变便宜'):(th?'◆ ยังไม่ชัด':'◆ 尚不明确');
+     return `<div class="if"><span><b>${esc(T(f.name))}</b><br><span class="note">${esc(T(f.now))}</span></span><b class="${c}" style="white-space:nowrap">${lab}</b></div>`; }).join('')}</div>
+   <p class="note">${th?'ข้อมูล ณ':'数据截至'} ${esc(FACT.asof)}</p></div>
+  <div class="panel" style="margin-top:14px"><h2>${th?'ปฏิทินที่ต้องจับตา 3 เดือนข้างหน้า':'未来3个月需关注的事件'}</h2>
+   <div class="tl">${(CALJ.timeline||[]).filter(e => !e.iso || e.iso >= new Date(Date.now()+7*3600e3).toISOString().slice(0,10)).map(e => `<div class="tli ${e.impact==='HIGH'?'hi':''}">
+     <div class="tlw mono" style="white-space:normal">${esc(T(e.when))}${e.confirmed?'':`<br><span class="note">${th?'ยังไม่ยืนยัน':'未确认'}</span>`}</div>
+     <div><b>${esc(T(e.name))}</b><div class="note" style="font-size:14px;color:var(--ink);opacity:.85">${esc(T(e.watch))}</div></div></div>`).join('')}</div>
+   <p class="note">${esc(T(CALJ.timeline_note||''))}</p></div>
   <div class="panel" style="margin-top:14px"><h2>${W.ifT}</h2><div class="ifs">
    <div class="if"><span>${W.ifUp}</span><b class="num up">${W.ifUpV}</b></div><div class="if"><span>${W.ifDn}</span><b class="num dn">${W.ifDnV}</b></div></div>
    <p class="note">${W.ifNote}</p></div>

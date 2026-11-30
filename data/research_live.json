@@ -1,9 +1,12 @@
 {
  "asof": "2026-11-28",
- "checked": "2026-11-28",
+ "checked": "2026-11-30",
  "updated": 1,
  "total": 22,
- "stale": [],
+ "stale": [
+  "PBOC fixing",
+  "China LPR"
+ ],
  "rows": {},
  "sources": {
   "us_fomc": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"

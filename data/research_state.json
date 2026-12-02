@@ -9,5 +9,21 @@
   "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
   "auto": true,
   "checked": "2026-11-28"
+ },
+ "cn_pmi": {
+  "v": "49.4",
+  "published": "2026-12-01",
+  "url": "https://www.stats.gov.cn/english/PressRelease/202612/t20261201_1965979.html",
+  "auto": true,
+  "checked": "2026-12-03",
+  "prev": "49.3",
+  "cons": null,
+  "date": "Nov · 1 Dec",
+  "src": "NBS",
+  "note": {
+   "th": "PMI ภาคการผลิตฟื้นตัวเล็กน้อย หนุนเงินหยวน ต้นทุนซื้อหยวนอาจเพิ่มขึ้น",
+   "zh": "制造业PMI微升，支撑人民币偏强，购汇成本或上升"
+  },
+  "dir": "up"
  }
 }

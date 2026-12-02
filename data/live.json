@@ -11,24 +11,24 @@
   },
   "US 10Y Treasury Yield": {
    "label": null,
-   "v": "4.94%",
-   "prev": "4.85%",
-   "date": "2026-11-27",
+   "v": "4.93%",
+   "prev": "4.94%",
+   "date": "2026-11-30",
    "src": "FRED DGS10",
    "stale": false
   },
   "Brent Crude": {
    "label": null,
-   "v": "$91.80",
-   "prev": "$91.20",
-   "date": "2026-11-24",
+   "v": "$98.28",
+   "prev": "$99.13",
+   "date": "2026-12-01",
    "src": "FRED DCOILBRENTEU",
    "stale": false
   },
   "Federal Funds Rate": {
    "v": "3.75–4.00%",
    "prev": null,
-   "date": "2026-12-01",
+   "date": "2026-12-02",
    "src": "FRED DFEDTARL/DFEDTARU",
    "stale": false
   },
@@ -47,5 +47,5 @@
    "stale": false
   }
  },
- "fred_updated": "2026-12-01T21:57+07:00"
+ "fred_updated": "2026-12-03T03:41+07:00"
 }

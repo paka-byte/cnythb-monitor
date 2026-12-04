@@ -528,7 +528,7 @@ function execView() {
     ifNote: 'ตัวเลขสองระดับนี้เป็นสมมติฐานเพื่อให้เห็นขนาดของผลกระทบ ไม่ใช่การพยากรณ์',
     when: REC.plain_when.th,
     change: 'อะไรจะทำให้เราเปลี่ยนใจ',
-    c: REC.plain_change.th,
+    c: (REC.plain_triggers || REC.plain_change).th,
     note: 'ตัวเลขยอดใช้หยวนเป็นตัวอย่างสมมุติ (ใช้ 6 ล้านหยวนใน 3 เดือน มีหยวนในบัญชีและ forward แล้ว 3 ล้าน) ทีม Treasury แก้ได้', more: 'ดูรายละเอียดสำหรับทีม Treasury →'
   } : {
     lbl: `建议日期 ${REC.date}`, verb: REC.verb.zh,
@@ -543,7 +543,7 @@ function execView() {
     ifNote: '这两个汇率水平为说明影响规模的假设,并非预测',
     when: REC.plain_when.zh,
     change: '什么情况会改变决定',
-    c: REC.plain_change.zh,
+    c: (REC.plain_triggers || REC.plain_change).zh,
     note: '人民币用量为示例假设(3个月用600万人民币,账户余额+远期已有300万),财资团队可修改', more: '查看财资团队详细数据 →'
   };
   const pct = v => `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;

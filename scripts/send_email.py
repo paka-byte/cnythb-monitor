@@ -87,7 +87,7 @@ def render(lang, rec, pending):
 <tr><td><b style="font-size:22px">{last:.4f}</b><br><span style="color:#5b6b80;font-size:12px">{L['rate']}</span></td>
 <td align="right">{L['d1']} <b style="color:{col(c1)}">{c1:+.2f}%</b><br>{L['m1']} <b style="color:{col(c1m)}">{c1m:+.2f}%</b><br>{L['y1']} <b style="color:{col(c1y)}">{c1y:+.2f}%</b></td></tr></table>
 <p style="margin:16px 0 4px;font-weight:bold">{L['why']}</p><ul style="margin:0;padding-left:18px;font-size:14px">{li(rec['plain_why'][lang])}</ul>
-<p style="margin:14px 0 4px;font-weight:bold">{L['chg']}</p><ul style="margin:0;padding-left:18px;font-size:14px">{li(rec['plain_change'][lang])}</ul>
+<p style="margin:14px 0 4px;font-weight:bold">{L['chg']}</p><ul style="margin:0;padding-left:18px;font-size:14px">{li((rec.get('plain_triggers') or rec['plain_change'])[lang])}</ul>
 <p style="margin:14px 0 4px;font-weight:bold">{L['ev']}</p><ul style="margin:0;padding-left:18px;font-size:14px">{ev}</ul>
 <p style="margin:14px 0;font-size:14px;background:#fff4dc;padding:10px;border-radius:6px">{rec['plain_when'][lang]}</p>
 <p style="text-align:center;margin:18px 0 6px"><a href="{SITE_URL}" style="background:#1f6fd1;color:#fff;text-decoration:none;padding:12px 22px;border-radius:6px;font-weight:bold;display:inline-block">{L['btn']}</a></p>

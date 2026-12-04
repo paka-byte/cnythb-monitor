@@ -30,6 +30,12 @@ Hard rules:
 4. Perspective: the company BUYS CNY. CNYTHB up = more expensive for us.
 5. Choose the action from: BUY CNY, BUY PARTIALLY, WAIT, HOLD, REVIEW HEDGING POSITION.
 6. "cover" values (share of each horizon's net unhedged CNY to buy now) must each be one of 0, 25, 50, 75, 100.
+7b. plain_why_half answers "why not buy ALL of it now?": each item must state a concrete risk or cost of buying 100% today
+   (e.g. CNYTHB falls after a named upcoming event and we have overpaid, an unresolved decision, payment amounts not yet certain).
+   Do not list background facts that do not argue for waiting. max ~25 words each.
+7c. plain_triggers = "what would make us change our mind": exactly 3 forward-looking conditions in the form
+   "if <outcome of an upcoming event or a CNYTHB level> -> <what we do: buy more / keep waiting / review>".
+   Use only events in INPUT_DATA.calendar that are after today, and levels from your scenario_levels. Never describe past changes here.
 7a. factors: 5-6 drivers of CNYTHB for executives; effect "up" = makes CNY more expensive for us, "down" = cheaper, "mixed" = unclear.
     Start from INPUT_DATA.factors and update "now" with the latest data only.
 7. plain_* fields are for executives: short, no jargon, max ~20 words each, exactly 3 items per language.
@@ -47,6 +53,7 @@ SCHEMA = {
     "why": [{"th": "str", "zh": "str"}], "risks": [{"th": "str", "zh": "str"}],
     "plain_why": {"th": ["str"], "zh": ["str"]}, "plain_why_half": {"th": ["str"], "zh": ["str"]},
     "plain_change": {"th": ["str"], "zh": ["str"]},
+    "plain_triggers": {"th": ["str"], "zh": ["str"]},
     "scenario_levels": {"bear": 0.0, "base": [0.0, 0.0], "bull": 0.0},
     "changes_vs_previous": {"th": "str", "zh": "str"},
     "factors": [{"name": {"th": "str", "zh": "str"}, "now": {"th": "str", "zh": "str"}, "effect": "up|down|mixed"}],

@@ -16,7 +16,7 @@ from pathlib import Path
 
 from common import ROOT, env, http_json, load, now_bkk
 
-SITE_URL = os.environ.get("SITE_URL", "https://cnythb-monitor.netlify.app")
+SITE_URL = os.environ.get("SITE_URL", "https://paka-byte.github.io/cnythb-monitor")
 BREVO = "https://api.brevo.com/v3"
 
 

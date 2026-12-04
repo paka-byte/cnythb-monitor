@@ -24,7 +24,7 @@ from datetime import date, timedelta
 from common import DATA, env, http_json, load, now_bkk, save, set_status
 
 MODEL_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-UA = "Mozilla/5.0 (compatible; cnythb-monitor/1.0; +https://cnythb-monitor.netlify.app)"
+UA = "Mozilla/5.0 (compatible; cnythb-monitor/1.0; +https://paka-byte.github.io/cnythb-monitor)"
 GK = {"china": "cn", "thailand": "th", "us": "gl"}
 
 

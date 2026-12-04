@@ -1,6 +1,6 @@
 # CNYTHB Monitor — คู่มือตั้งค่า
 
-เว็บ: `https://cnythb-monitor.netlify.app` · repo: `paka-byte/cnythb-monitor` (Public)
+เว็บ: `https://paka-byte.github.io/cnythb-monitor` · repo: `paka-byte/cnythb-monitor` (Public)
 
 ## ระบบทำงานอย่างไร
 
@@ -34,7 +34,7 @@ Settings → Secrets and variables → Actions → **Variables**
 
 | ชื่อ | ตัวอย่าง |
 |---|---|
-| `SITE_URL` | `https://cnythb-monitor.netlify.app` |
+| `SITE_URL` | `https://paka-byte.github.io/cnythb-monitor` |
 | `MAIL_FROM` | อีเมลผู้ส่งที่ยืนยันใน Brevo แล้ว |
 | `MAIL_FROM_NAME` | `CNYTHB Monitor` |
 | `BREVO_LIST_TH` | เลข list ภาษาไทย เช่น `3` |

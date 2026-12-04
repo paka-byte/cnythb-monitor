@@ -1,8 +1,9 @@
 # 08:30 Bangkok, Mon–Fri (Thai bank holidays skipped via data/th_holidays.json)
 name: daily-email
 on:
-  schedule:
-    - cron: "30 1 * * 1-5"  # 01:30 UTC = 08:30 Asia/Bangkok
+  # Paused until Brevo is set up. To resume, uncomment the two lines below.
+  # schedule:
+  # - cron: "30 1 * * 1-5"  # 01:30 UTC = 08:30 Asia/Bangkok
   workflow_dispatch:
     inputs:
       dry_run: { description: "Render only, do not send", type: boolean, default: true }

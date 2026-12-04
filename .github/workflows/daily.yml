@@ -1,10 +1,12 @@
-# 07:00 Bangkok, Mon–Fri: fetch data (FX, FRED, China/Thai research) -> rebuild site -> Gemini drafts recommendation
-#   checks pass -> publish to site automatically (labelled "AI, not reviewed")
+# Every day (early morning Bangkok, with two backup runs): fetch data (FX, FRED, China/Thai research) -> rebuild site -> Gemini drafts recommendation
+#   checks pass -> publish to site automatically (after up to 3 draft attempts)
 #   checks fail -> keep previous recommendation and open a PR for a person to review
 name: daily-update
 on:
   schedule:
-    - cron: "0 0 * * 1-5"   # 00:00 UTC = 07:00 Asia/Bangkok
+    - cron: "17 22 * * *"   # every day, 05:17 Asia/Bangkok (off the busy top of the hour)
+    - cron: "47 0 * * *"    # backup 07:47 Bangkok: runs only if today is not published yet
+    - cron: "37 4 * * *"    # backup 11:37 Bangkok
   workflow_dispatch: {}
 permissions:
   contents: write
@@ -17,15 +19,28 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
+      - name: Already published today?
+        id: done
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, datetime as d
+          r = json.load(open("data/recommendation.json", encoding="utf-8"))
+          today = d.datetime.now(d.timezone(d.timedelta(hours=7))).date().isoformat()
+          skip = r.get("date") == today and r.get("status") != "pending_approval" and "${{ github.event_name }}" == "schedule"
+          print("skip=" + str(skip).lower())
+          PY
       - name: Fetch FX (Alpha Vantage)
+        if: steps.done.outputs.skip != 'true'
         env: { ALPHAVANTAGE_KEY: "${{ secrets.ALPHAVANTAGE_KEY }}" }
         run: python scripts/fetch_fx.py
         continue-on-error: true
       - name: Fetch US/global (FRED)
+        if: steps.done.outputs.skip != 'true'
         env: { FRED_KEY: "${{ secrets.FRED_KEY }}" }
         run: python scripts/fetch_fred.py
         continue-on-error: true
       - name: Research update — China/Thailand/calendar (Gemini + Google Search, checked against source pages)
+        if: steps.done.outputs.skip != 'true'
         env:
           GEMINI_KEY: "${{ secrets.GEMINI_KEY }}"
           GEMINI_MODEL: "${{ vars.GEMINI_MODEL }}"
@@ -33,11 +48,13 @@ jobs:
         continue-on-error: true
         timeout-minutes: 12
       - name: Build site
+        if: steps.done.outputs.skip != 'true'
         env:
           BREVO_FORM_TH: "${{ vars.BREVO_FORM_TH }}"
           BREVO_FORM_ZH: "${{ vars.BREVO_FORM_ZH }}"
         run: python scripts/build.py
       - name: Commit data + site
+        if: steps.done.outputs.skip != 'true'
         run: |
           git config user.name "cnythb-bot"
           git config user.email "actions@users.noreply.github.com"
@@ -45,6 +62,7 @@ jobs:
           git diff --cached --quiet || git commit -m "data: daily update $(TZ=Asia/Bangkok date +%F)"
           git push
       - name: Draft recommendation (Gemini)
+        if: steps.done.outputs.skip != 'true'
         id: draft
         env:
           GEMINI_KEY: "${{ secrets.GEMINI_KEY }}"
@@ -52,7 +70,7 @@ jobs:
         run: python scripts/draft_recommendation.py
         continue-on-error: true
       - name: Auto-publish (all checks passed)
-        if: steps.draft.outcome == 'success' && steps.draft.outputs.publish == 'true'
+        if: steps.done.outputs.skip != 'true' && steps.draft.outcome == 'success' && steps.draft.outputs.publish == 'true'
         env:
           BREVO_FORM_TH: "${{ vars.BREVO_FORM_TH }}"
           BREVO_FORM_ZH: "${{ vars.BREVO_FORM_ZH }}"
@@ -62,7 +80,7 @@ jobs:
           git commit -m "auto: AI recommendation $(TZ=Asia/Bangkok date +%F)"
           git push
       - name: Open review PR (checks failed — not published)
-        if: steps.draft.outcome == 'success' && steps.draft.outputs.publish != 'true'
+        if: steps.done.outputs.skip != 'true' && steps.draft.outcome == 'success' && steps.draft.outputs.publish != 'true'
         uses: peter-evans/create-pull-request@v6
         with:
           branch: draft/recommendation

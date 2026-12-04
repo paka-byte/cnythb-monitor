@@ -61,7 +61,7 @@ def render(lang, rec, pending):
     appr = (f"อนุมัติโดย {e(rec.get('approved_by') or '-')} · {e(rec.get('approved_at') or '-')}" if th
             else f"审批人 {e(rec.get('approved_by') or '-')} · {e(rec.get('approved_at') or '-')}")
     if rec.get("status") == "auto_published":
-        appr = ("ร่างโดย AI อัตโนมัติ · ยังไม่มีคนตรวจ" if th else "AI 自动生成 · 未经人工审核")
+        appr = (f"อัปเดต {e(rec.get('published_at') or '-')}" if th else f"更新于 {e(rec.get('published_at') or '-')}")
     elif rec.get("status") != "approved":
         appr = "ยังไม่มีฉบับที่ผ่านการอนุมัติ" if th else "尚无已审批版本"
     pend = (("<p style='background:#fff4dc;padding:8px 10px;border-radius:6px;font-size:13px'>ร่างวันนี้ตรวจอัตโนมัติไม่ผ่าน จึงยังแสดงคำแนะนำฉบับก่อนหน้า</p>" if th

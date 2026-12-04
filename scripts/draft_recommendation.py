@@ -103,72 +103,78 @@ def main():
            "calendar": load("calendar.json"), "factors": load("factors.json", {}), "data_status": load("status.json", {}),
            "previous_recommendation": {k: prev.get(k) for k in ("date", "action", "cover", "review_date", "why", "risks")}}
     prompt = f"{RULES}\n\nOUTPUT_SCHEMA:\n{json.dumps(SCHEMA, ensure_ascii=False)}\n\nINPUT_DATA:\n{json.dumps(inp, ensure_ascii=False)}"
-    j, last = None, None
-    for model in models:  # free tier is often busy (503): wait and retry, then fall back to the next model
-        for wait in (0, 20, 45):
-            time.sleep(wait)
-            try:
-                j = http_json(MODEL_URL.format(model=model), params={"key": key}, retries=1, timeout=120, body={
-                    "contents": [{"parts": [{"text": prompt}]}],
-                    "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2}})
+    feedback = ""
+    for attempt in range(3):  # redraft when a check fails, so one slip does not leave the site stale
+        j, last = None, None
+        for model in models:  # free tier is often busy (503): wait and retry, then fall back to the next model
+            for wait in (0, 20, 45):
+                time.sleep(wait)
+                try:
+                    j = http_json(MODEL_URL.format(model=model), params={"key": key}, retries=1, timeout=120, body={
+                        "contents": [{"parts": [{"text": prompt + feedback}]}],
+                        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2}})
+                    break
+                except Exception as e:
+                    last = e
+                    print(f"{model}: {e}")
+            if j:
+                print("used model:", model)
                 break
-            except Exception as e:
-                last = e
-                print(f"{model}: {e}")
-        if j:
-            print("used model:", model)
+        if not j:
+            raise RuntimeError(f"Gemini unavailable after retries: {last}")
+        text = j["candidates"][0]["content"]["parts"][0]["text"]
+        draft = json.loads(text)
+
+        problems = []
+        for k in SCHEMA:
+            if k not in draft:
+                problems.append(f"missing field: {k}")
+        for k, v in (draft.get("cover") or {}).items():
+            if v not in ALLOWED_COVER:
+                problems.append(f"cover {k}={v} not in {sorted(ALLOWED_COVER)}")
+        if str(draft.get("review_date", "")) <= today:
+            problems.append(f"review_date {draft.get('review_date')} is not after today")
+        if re.search(r"\b(score|probability|likelihood|คะแนน|ความน่าจะเป็น|概率|评分)\b", text, re.I):
+            problems.append("draft mentions scores/probabilities — not allowed")
+
+        # every number in the draft must be traceable to the input: the same value (33.9 == 33.90),
+        # a unit change (bn -> 亿 is x10, % points), or the gap between two input figures (e.g. 4.00 - 1.00)
+        def val(s):
+            return round(float(s.replace(",", "")), 6)
+        known_s = numbers(json.dumps(inp, ensure_ascii=False))
+        known = {val(n) for n in known_s} | set(range(0, 101)) | {2026.0, 2027.0, 2569.0, 2570.0}  # CE and Thai BE years
+        raw = json.dumps(inp, ensure_ascii=False)
+        # gaps are allowed only between interest-rate / percentage figures (e.g. Fed 4.00% minus BOT 1.00%)
+        pcts = set()
+        for a, b in re.findall(r"(\d+(?:\.\d+)?)(?:\s*[–-]\s*(\d+(?:\.\d+)?))?\s*%", raw):
+            pcts.add(round(float(a), 6))
+            if b:
+                pcts.add(round(float(b), 6))
+        small = sorted(pcts)[:300]
+        derived = set()
+        for k in known:
+            derived |= {round(k * 10, 6), round(k / 10, 6), round(k * 100, 6), round(k / 100, 6)}
+        for i, a in enumerate(small):
+            for b in small[i + 1:]:
+                derived.add(round(abs(a - b), 6))
+        prose = json.dumps({k: v for k, v in draft.items() if k not in ("cover", "scenario_levels", "review_date")}, ensure_ascii=False)
+        unverified = sorted({n for n in numbers(prose) if val(n) not in known and val(n) not in derived})
+        if unverified:
+            problems.append("numbers not found in input data (check before merging): " + ", ".join(unverified[:30]))
+        lv = draft.get("scenario_levels") or {}
+        spot = (inp["fx"].get("CNYTHB") or {}).get("last_close")
+        try:
+            levels = [lv["bear"], *lv["base"], lv["bull"]]
+            if spot and not all(abs(x / spot - 1) < 0.10 for x in levels):
+                problems.append(f"scenario_levels {levels} are more than 10% from spot {spot}")
+            if not (lv["bear"] <= lv["base"][0] <= lv["base"][1] <= lv["bull"]):
+                problems.append("scenario_levels not ordered bear <= base <= bull")
+        except Exception:
+            problems.append("scenario_levels missing or malformed")
+        if not problems:
             break
-    if not j:
-        raise RuntimeError(f"Gemini unavailable after retries: {last}")
-    text = j["candidates"][0]["content"]["parts"][0]["text"]
-    draft = json.loads(text)
-
-    problems = []
-    for k in SCHEMA:
-        if k not in draft:
-            problems.append(f"missing field: {k}")
-    for k, v in (draft.get("cover") or {}).items():
-        if v not in ALLOWED_COVER:
-            problems.append(f"cover {k}={v} not in {sorted(ALLOWED_COVER)}")
-    if str(draft.get("review_date", "")) <= today:
-        problems.append(f"review_date {draft.get('review_date')} is not after today")
-    if re.search(r"\b(score|probability|likelihood|คะแนน|ความน่าจะเป็น|概率|评分)\b", text, re.I):
-        problems.append("draft mentions scores/probabilities — not allowed")
-
-    # every number in the draft must be traceable to the input: the same value (33.9 == 33.90),
-    # a unit change (bn -> 亿 is x10, % points), or the gap between two input figures (e.g. 4.00 - 1.00)
-    def val(s):
-        return round(float(s.replace(",", "")), 6)
-    known_s = numbers(json.dumps(inp, ensure_ascii=False))
-    known = {val(n) for n in known_s} | set(range(0, 101)) | {2026.0, 2027.0}
-    raw = json.dumps(inp, ensure_ascii=False)
-    # gaps are allowed only between interest-rate / percentage figures (e.g. Fed 4.00% minus BOT 1.00%)
-    pcts = set()
-    for a, b in re.findall(r"(\d+(?:\.\d+)?)(?:\s*[–-]\s*(\d+(?:\.\d+)?))?\s*%", raw):
-        pcts.add(round(float(a), 6))
-        if b:
-            pcts.add(round(float(b), 6))
-    small = sorted(pcts)[:300]
-    derived = set()
-    for k in known:
-        derived |= {round(k * 10, 6), round(k / 10, 6), round(k * 100, 6), round(k / 100, 6)}
-    for i, a in enumerate(small):
-        for b in small[i + 1:]:
-            derived.add(round(abs(a - b), 6))
-    prose = json.dumps({k: v for k, v in draft.items() if k not in ("cover", "scenario_levels", "review_date")}, ensure_ascii=False)
-    unverified = sorted({n for n in numbers(prose) if val(n) not in known and val(n) not in derived})
-    if unverified:
-        problems.append("numbers not found in input data (check before merging): " + ", ".join(unverified[:30]))
-    lv = draft.get("scenario_levels") or {}
-    spot = (inp["fx"].get("CNYTHB") or {}).get("last_close")
-    try:
-        levels = [lv["bear"], *lv["base"], lv["bull"]]
-        if spot and not all(abs(x / spot - 1) < 0.10 for x in levels):
-            problems.append(f"scenario_levels {levels} are more than 10% from spot {spot}")
-        if not (lv["bear"] <= lv["base"][0] <= lv["base"][1] <= lv["bull"]):
-            problems.append("scenario_levels not ordered bear <= base <= bull")
-    except Exception:
-        problems.append("scenario_levels missing or malformed")
+        print(f"attempt {attempt + 1} failed checks:", problems)
+        feedback = "\n\nYour previous draft failed these checks. Write a new draft that fixes them:\n- " + "\n- ".join(problems)
 
     ok = not problems
     draft.update({"date": today, "status": "auto_published" if ok else "pending_approval",

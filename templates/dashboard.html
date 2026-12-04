@@ -501,7 +501,7 @@ let VIEW = 'exec';
 try { const v = localStorage.getItem('cnythb-view'); if (v === 'exec' || v === 'tre') VIEW = v; } catch (e) {}
 function approvalTag() {
   if (REC.status === 'approved' && REC.approved_by) return ` <span class="tag t-g">${L==='th'?'อนุมัติโดย':'审批人'} ${esc(REC.approved_by)} · ${esc(REC.approved_at||'')}</span>`;
-  if (REC.status === 'auto_published') return ` <span class="tag t-a">${L==='th'?'ร่างโดย AI อัตโนมัติ · ยังไม่มีคนตรวจ':'AI 自动生成 · 未经人工审核'} · ${esc(REC.published_at||'')}</span>`;
+  if (REC.status === 'auto_published') return '';
   return ` <span class="tag t-a">${L==='th'?'ยังไม่มีผู้อนุมัติ (ฉบับเริ่มต้น)':'尚未审批(初始版本)'}</span>`;
 }
 function samplePlan() {

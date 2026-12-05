@@ -11,9 +11,9 @@
   },
   "US 10Y Treasury Yield": {
    "label": null,
-   "v": "5.07%",
-   "prev": "5.06%",
-   "date": "2026-12-02",
+   "v": "5.08%",
+   "prev": "5.07%",
+   "date": "2026-12-03",
    "src": "FRED DGS10",
    "stale": false
   },
@@ -28,7 +28,7 @@
   "Federal Funds Rate": {
    "v": "3.75–4.00%",
    "prev": null,
-   "date": "2026-12-03",
+   "date": "2026-12-04",
    "src": "FRED DFEDTARL/DFEDTARU",
    "stale": false
   },
@@ -47,5 +47,5 @@
    "stale": false
   }
  },
- "fred_updated": "2026-12-04T07:16+07:00"
+ "fred_updated": "2026-12-05T09:30+07:00"
 }

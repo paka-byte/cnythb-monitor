@@ -28,7 +28,7 @@
   "Federal Funds Rate": {
    "v": "3.75–4.00%",
    "prev": null,
-   "date": "2026-12-06",
+   "date": "2026-12-07",
    "src": "FRED DFEDTARL/DFEDTARU",
    "stale": false
   },
@@ -47,5 +47,5 @@
    "stale": false
   }
  },
- "fred_updated": "2026-12-07T16:01+07:00"
+ "fred_updated": "2026-12-07T23:04+07:00"
 }

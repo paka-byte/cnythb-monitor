@@ -108,7 +108,7 @@ footer ul{padding-left:18px}
 #pl-pdf{background:var(--blu);color:#04101f;border:0;border-radius:8px;padding:12px 18px;font:inherit;font-weight:700;min-height:44px;cursor:pointer}
 #report{display:none}
 @media print{
-  @page{size:A4 landscape;margin:12mm}
+  @page{size:A4 portrait;margin:12mm}
   body.printing-report>*:not(#report){display:none!important}
   body.printing-report{background:#fff;color:#111}
   body.printing-report #report{display:block;font:12px/1.5 "IBM Plex Sans Thai","Noto Sans SC",system-ui,sans-serif;color:#111}
@@ -119,6 +119,10 @@ footer ul{padding-left:18px}
   #report th,#report td{border:1px solid #bbb;padding:3px 6px;text-align:left;color:#111}#report th{background:#eee;font-weight:700}
   #report td.n{text-align:right;font-family:"IBM Plex Mono",ui-monospace,monospace;white-space:nowrap}
   #report ul{margin:4px 0;padding-left:18px}
+  #report .rdec{border:2px solid #111;padding:10px 12px;margin:8px 0;break-inside:avoid}#report .rverb{font-size:22px;font-weight:700}
+  #report .rst td{border:0;border-right:1px solid #ccc}#report .rst td:last-child{border-right:0}
+  #report .rtwo{display:grid;grid-template-columns:1fr 1fr;gap:16px;break-inside:avoid}
+  #report .rfoot{color:#555;font-size:10px;margin-top:12px}#report tr{break-inside:avoid}
 }
 @media(prefers-reduced-motion:no-preference){.act{animation:in .5s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
 </style>
@@ -494,53 +498,54 @@ function calcPlanner() {
 /* ---------- PDF report (browser print → Save as PDF) ---------- */
 function reportBar() {
   const th = L === 'th';
-  return `<section><h2>${th?'รายงาน PDF':'PDF报告'}</h2><p class="sub">${th?'สรุปแผนซื้อหยวนจากตัวเลขในตารางด้านบน ณ ตอนนี้ · กดปุ่มแล้วเลือก “บันทึกเป็น PDF” (Save as PDF) ในหน้าต่างพิมพ์':'根据上表当前数字生成购汇计划摘要 · 点击按钮后在打印窗口选择“另存为PDF”'}</p>
-  <div class="panel"><button id="pl-pdf" class="more" style="margin:0">${th?'สร้างรายงาน PDF':'生成PDF报告'}</button>
-  <p class="note" style="margin-top:10px">${th?'ตัวเลขยอดจ่ายและ forward ในรายงานมาจากตารางที่กรอกในเบราว์เซอร์นี้ ถ้ายังเป็นค่าตัวอย่าง รายงานจะระบุว่าเป็นตัวอย่างสมมุติ':'报告中的付款额和远期数据来自本浏览器填写的表格;若仍为默认值,报告会注明为示例假设'}</p></div></section>`;
+  return `<section><h2>${th?'รายงานผู้บริหาร (PDF)':'管理层报告(PDF)'}</h2><p class="sub">${th?'รายงาน 1–2 หน้าสำหรับผู้บริหาร: คำแนะนำ เหตุผล ปัจจัย ปฏิทิน และผลต่อต้นทุน ใช้ยอดซื้อจากตารางด้านบน · กดแล้วเลือก “บันทึกเป็น PDF” ในหน้าต่างพิมพ์':'1–2页管理层报告:建议、理由、因素、日程及成本影响,买入金额取自上表 · 点击后在打印窗口选择“另存为PDF”'}</p>
+  <div class="panel"><button id="pl-pdf" class="more" style="margin:0">${th?'สร้างรายงานผู้บริหาร PDF':'生成管理层PDF报告'}</button>
+  <p class="note" style="margin-top:10px">${th?'ถ้ายังเป็นค่าตัวอย่าง รายงานจะระบุว่าเป็นตัวอย่างสมมุติ':'报告中的付款额和远期数据来自本浏览器填写的表格;若仍为默认值,报告会注明为示例假设'}</p></div></section>`;
 }
 function reportHtml() {
-  const th = L === 'th', out = planOut(P), SL = REC.scenario_levels;
-  const sum = (a, b, k) => out.slice(a, b).reduce((s, o) => s + o[k], 0);
+  const th = L === 'th', out = planOut(P), SL = REC.scenario_levels, ser = FX.CNYTHB;
   const isSample = JSON.stringify(P) === JSON.stringify(SAMPLE_M);
-  const buy = sum(0, 12, 'buy'), rem = sum(0, 12, 'rem'), nextPay = out.findIndex(o => o.net > 0);
-  const now = new Date().toISOString().slice(0, 10);
-  const lv = (name, v) => `<tr><td>${name}</td><td class="n">${v.toFixed(2)}</td><td class="n">${fmt((v - SPOT) * rem)}</td></tr>`;
-  const hz = [['1M',1],['3M',3],['6M',6],['12M',12]];
+  const sum3 = k => out.slice(0, 3).reduce((x, o) => x + o[k], 0);
+  const BUY = out.reduce((x, o) => x + o.buy, 0), REM = sum3('net') - sum3('buy');
+  const hi = (SL.bull - SPOT) * REM, lo = (SPOT - SL.bear) * REM, mil = v => fmt(v / 1e6, 2);
+  const ago = d => { const t = new Date(ser[ser.length - 1][0]); t.setDate(t.getDate() - d); const iso = t.toISOString().slice(0, 10); let v = ser[0][1]; for (const q of ser) { if (q[0] <= iso) v = q[1]; else break; } return v; };
+  const pct = v => `${v > 0 ? '+' : ''}${v.toFixed(1)}%`, c3 = (SPOT / ago(91) - 1) * 100, c12 = (SPOT / ago(365) - 1) * 100;
+  const pts = ser.slice(-260), lo_ = Math.min(...pts.map(q => q[1])), hi_ = Math.max(...pts.map(q => q[1]));
+  const xy = pts.map((q, i) => `${(i / (pts.length - 1) * 600).toFixed(1)},${(110 - (q[1] - lo_) / (hi_ - lo_ || 1) * 100).toFixed(1)}`).join(' ');
+  const svg = `<svg viewBox="0 0 600 120" width="100%" height="120" role="img"><polyline points="${xy}" fill="none" stroke="#c0392b" stroke-width="1.6"/><text x="2" y="10" font-size="9" fill="#555">${hi_.toFixed(2)}</text><text x="2" y="118" font-size="9" fill="#555">${lo_.toFixed(2)}</text></svg>`;
+  const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  const ev = (CALJ.timeline || []).filter(e => !e.iso || e.iso >= today).slice(0, 8);
   const H = th ? {
-    t: 'รายงานแผนซื้อหยวน (CNY Purchase Plan)', d: 'วันที่จัดทำ', sp: 'ราคา CNYTHB ล่าสุด', rd: 'คำแนะนำลงวันที่', rv: 'ทบทวนครั้งถัดไป',
-    s1: '1. คำแนะนำ', s2: '2. สรุปแผนซื้อ', s3: '3. สรุปตามช่วงเวลา', s4: '4. รายเดือน', s5: '5. ผลต่อส่วนที่ยังไม่ซื้อ', s6: '6. สมมุติฐานและข้อจำกัด',
-    buy: 'แนะนำซื้อตอนนี้รวม', rem: 'ส่วนที่ยังไม่ซื้อ', bal: 'ยอดหยวนในบัญชี', cov: 'สัดส่วนซื้อ (เดือน 1 / 2–3 / 4–6 / 7–12)', short: 'เดือนแรกที่เงินไม่พอ', none: 'ไม่มี',
-    sample: 'ตัวเลขยอดจ่ายและ forward ในรายงานนี้เป็นค่าตัวอย่างสมมุติ ยังไม่ใช่ตัวเลขจริงของบริษัท',
-    real: 'ตัวเลขยอดจ่ายและ forward กรอกโดยผู้ใช้ในเบราว์เซอร์',
-    hz: ['ช่วงเวลา','ยอดใช้สะสม','Net unhedged','แนะนำซื้อตอนนี้','คงเหลือ'], mo: ['เดือน','วันจ่าย','ยอดจ่าย','Forward','ใช้เงินที่มี','Net unhedged','Cover %','แนะนำซื้อ','คงเหลือ'],
-    lvh: ['ระดับ CNYTHB','ราคา','ต้นทุนเปลี่ยน (THB)'], bear: 'กรณีหยวนถูกลง', bull: 'กรณีหยวนแพงขึ้น',
-    note: ['ระดับราคาด้านบนเป็นสมมติฐานเพื่อดูขนาดผลกระทบ ไม่ใช่การพยากรณ์','ราคาซื้อจริงขึ้นกับ quote ของธนาคารและ forward points','คำแนะนำร่างโดย AI จากข้อมูลสาธารณะ ใช้เป็นเครื่องมือช่วยตัดสินใจ ไม่ใช่คำแนะนำการลงทุน และไม่มีการส่งคำสั่งซื้อขาย','Net unhedged = ยอดจ่าย − เงินหยวนที่มี − forward ที่ครบกำหนด (คิดทีละเดือน)'], why: 'เหตุผลหลัก'
+    t: 'รายงานผู้บริหาร: คำแนะนำซื้อหยวน (CNYTHB)', d: 'วันที่จัดทำ', rd: 'คำแนะนำลงวันที่', rv: 'ทบทวนครั้งถัดไป', sp: 'ราคาวันนี้ (บาท ต่อ 1 หยวน)', c3: 'เทียบ 3 เดือนก่อน', c12: 'เทียบ 1 ปีก่อน', cost: 'หยวนแพงขึ้น',
+    amt: `ซื้อ <b>${mil(BUY)} ล้านหยวน</b> (ประมาณ <b>${mil(BUY * SPOT)} ล้านบาท</b>) ส่วนที่เหลือใน 3 เดือน <b>${mil(REM)} ล้านหยวน</b> รอตัดสินใจ ${esc(REC.review_date)}`,
+    ch: 'CNYTHB ย้อนหลัง 1 ปี (ขึ้น = ต้นทุนซื้อหยวนสูงขึ้น)', why: 'ทำไมต้องซื้อตอนนี้', half: 'ทำไมไม่ซื้อทั้งหมด', chg: 'อะไรจะทำให้เราเปลี่ยนใจ', fac: 'ปัจจัยที่ใช้พิจารณา', cal: 'ปฏิทินที่ต้องจับตา',
+    scn: `ส่วนที่ยังไม่ซื้อ (${mil(REM)} ล้านหยวน) จะเป็นอย่างไร`, up: `ถ้าหยวนขึ้นไป ${SL.bull.toFixed(2)} บาท`, upv: `จ่ายเพิ่ม ~${fmt(hi)} บาท`, dn: `ถ้าหยวนลงมา ${SL.bear.toFixed(2)} บาท`, dnv: `ประหยัด ~${fmt(lo)} บาท`,
+    fu: '▲ หยวนแพงขึ้น', fd: '▼ หยวนถูกลง', fm: '◆ ยังไม่ชัด', unc: 'ยังไม่ยืนยัน',
+    sample: 'ตัวเลขยอดใช้หยวนในรายงานนี้เป็นตัวอย่างสมมุติ ยังไม่ใช่ตัวเลขจริงของบริษัท', real: 'ยอดใช้หยวนและ forward มาจากตัวเลขที่ผู้จัดทำกรอกใน Planner',
+    foot: 'ระดับราคาเป็นสมมติฐานเพื่อให้เห็นขนาดผลกระทบ ไม่ใช่การพยากรณ์ · ราคาซื้อจริงขึ้นกับ quote ธนาคาร · คำแนะนำร่างโดย AI จากข้อมูลสาธารณะ เป็นเครื่องมือช่วยตัดสินใจ ไม่ใช่คำแนะนำการลงทุน และไม่มีการส่งคำสั่งซื้อขาย'
   } : {
-    t: '人民币购汇计划报告 (CNY Purchase Plan)', d: '制作日期', sp: 'CNYTHB最新价', rd: '建议日期', rv: '下次复核',
-    s1: '1. 建议', s2: '2. 购汇计划摘要', s3: '3. 分期限汇总', s4: '4. 逐月明细', s5: '5. 对未购汇部分的影响', s6: '6. 假设与限制',
-    buy: '建议现在买入合计', rem: '未买入部分', bal: '账户人民币余额', cov: '买入比例(第1个月 / 2–3 / 4–6 / 7–12)', short: '首个资金不足月份', none: '无',
-    sample: '本报告中的付款额和远期数据为示例假设,并非公司实际数字。',
-    real: '付款额和远期数据由用户在浏览器中填写。',
-    hz: ['期限','累计用量','净未对冲','建议现在买入','剩余'], mo: ['月份','付款日','付款额','远期','已有资金覆盖','净未对冲','覆盖比例','建议买入','剩余'],
-    lvh: ['CNYTHB水平','价格','成本变动(泰铢)'], bear: '人民币走弱情景', bull: '人民币走强情景',
-    note: ['上述价位为用于衡量影响规模的假设,并非预测','实际价格以银行报价和远期点为准','建议由AI基于公开数据起草,仅作决策辅助,不构成投资建议,不执行任何交易','净未对冲 = 付款额 − 已有人民币 − 到期远期(逐月计算)'], why: '主要理由'
+    t: '管理层报告:购汇建议 (CNYTHB)', d: '制作日期', rd: '建议日期', rv: '下次复核', sp: '今日汇率(泰铢/1人民币)', c3: '较3个月前', c12: '较1年前', cost: '人民币变贵',
+    amt: `买入 <b>${mil(BUY)} 百万人民币</b>(约 <b>${mil(BUY * SPOT)} 百万泰铢</b>),3个月内剩余 <b>${mil(REM)} 百万人民币</b> 于 ${esc(REC.review_date)} 再决定`,
+    ch: 'CNYTHB近1年走势(上升 = 购汇成本上升)', why: '为什么现在买', half: '为什么不全部买', chg: '什么情况会改变决定', fac: '考虑因素', cal: '需关注的事件',
+    scn: `尚未买入的部分(${mil(REM)} 百万人民币)会怎样`, up: `若人民币涨至 ${SL.bull.toFixed(2)} 泰铢`, upv: `多付约 ${fmt(hi)} 泰铢`, dn: `若人民币跌至 ${SL.bear.toFixed(2)} 泰铢`, dnv: `节省约 ${fmt(lo)} 泰铢`,
+    fu: '▲ 人民币变贵', fd: '▼ 人民币变便宜', fm: '◆ 尚不明确', unc: '未确认',
+    sample: '本报告中的人民币用量为示例假设,并非公司实际数字。', real: '人民币用量和远期数据来自制作人在采购规划页填写的数字。',
+    foot: '价位为说明影响规模的假设,并非预测 · 实际价格以银行报价为准 · 建议由AI基于公开数据起草,仅作决策辅助,不构成投资建议,不执行任何交易'
   };
+  const ul = a => `<ul>${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  const eff = f => f.effect === 'up' ? H.fu : f.effect === 'down' ? H.fd : H.fm;
   return `<h1>${H.t}</h1>
-  <p class="rmeta">${H.d}: ${now} · ${H.sp}: <b>${SPOT.toFixed(4)}</b> · ${H.rd}: ${esc(REC.date)} · ${H.rv}: ${esc(REC.review_date)}</p>
-  <h2>${H.s1}</h2><p class="big">${esc(T(REC.action))} — ${esc(T(REC.action_sub))}</p>
-  <p><b>${H.why}</b></p><ul>${REC.why.map(w => `<li>${esc(T(w))}</li>`).join('')}</ul>
-  <h2>${H.s2}</h2><table class="rt"><tbody>
-   <tr><td>${H.buy}</td><td class="n"><b>${fmt(buy)} CNY</b> ≈ ${fmt(buy * SPOT)} THB</td></tr>
-   <tr><td>${H.rem}</td><td class="n">${fmt(rem)} CNY ≈ ${fmt(rem * SPOT)} THB</td></tr>
-   <tr><td>${H.bal}</td><td class="n">${fmt(num(P.bal))} CNY</td></tr>
-   <tr><td>${H.cov}</td><td class="n">${fmt(num(P.c1))}% / ${fmt(num(P.c3))}% / ${fmt(num(P.c6))}% / ${fmt(num(P.c12))}%</td></tr>
-   <tr><td>${H.short}</td><td class="n">${nextPay >= 0 ? `${mLabel(MONTHS[nextPay])} (${fmt(out[nextPay].net)} CNY)` : H.none}</td></tr></tbody></table>
-  <p class="rwarn">⚑ ${isSample ? H.sample : H.real}</p>
-  <h2>${H.s3}</h2><table class="rt"><thead><tr>${H.hz.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${hz.map(([l, n]) => `<tr><td>${l}</td><td class="n">${fmt(sum(0,n,'pay'))}</td><td class="n">${fmt(sum(0,n,'net'))}</td><td class="n">${fmt(sum(0,n,'buy'))}</td><td class="n">${fmt(sum(0,n,'rem'))}</td></tr>`).join('')}</tbody></table>
-  <h2>${H.s4}</h2><table class="rt"><thead><tr>${H.mo.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${out.map((o, i) => `<tr><td>${mLabel(MONTHS[i])}</td><td class="n">${esc(P.rows[i].d)}</td><td class="n">${fmt(o.pay)}</td><td class="n">${fmt(num(P.rows[i].fwd))}</td><td class="n">${fmt(o.cov)}</td><td class="n">${fmt(o.net)}</td><td class="n">${fmt(o.pct)}%</td><td class="n">${fmt(o.buy)}</td><td class="n">${fmt(o.rem)}</td></tr>`).join('')}</tbody>
-   <tfoot><tr><td><b>Σ</b></td><td></td><td class="n"><b>${fmt(sum(0,12,'pay'))}</b></td><td class="n"><b>${fmt(P.rows.reduce((a, r) => a + num(r.fwd), 0))}</b></td><td class="n">${fmt(sum(0,12,'cov'))}</td><td class="n"><b>${fmt(sum(0,12,'net'))}</b></td><td></td><td class="n"><b>${fmt(buy)}</b></td><td class="n">${fmt(rem)}</td></tr></tfoot></table>
-  <h2>${H.s5}</h2><table class="rt"><thead><tr>${H.lvh.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${lv(H.bull, SL.bull)}${lv(H.bear, SL.bear)}</tbody></table>
-  <h2>${H.s6}</h2><ul>${H.note.map(n => `<li>${n}</li>`).join('')}</ul>`;
+  <p class="rmeta">${H.d}: ${new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)} · ${H.rd}: ${esc(REC.date)} · ${H.rv}: ${esc(REC.review_date)}</p>
+  <div class="rdec"><div class="rverb">${esc(T(REC.verb))}</div><p class="big">${H.amt}</p>
+   <table class="rt rst"><tr><td>${H.sp}<br><b class="n">${SPOT.toFixed(2)}</b></td><td>${H.c3}<br><b class="n">${pct(c3)}</b> ${H.cost}</td><td>${H.c12}<br><b class="n">${pct(c12)}</b> ${H.cost}</td></tr></table>
+   <p class="rwarn">⚑ ${isSample ? H.sample : H.real}</p></div>
+  <h2>${H.ch}</h2>${svg}
+  <div class="rtwo"><div><h2>${H.why}</h2>${ul(REC.plain_why[L])}</div><div><h2>${H.half}</h2>${ul(REC.plain_why_half[L])}</div></div>
+  <h2>${H.chg}</h2>${ul((REC.plain_triggers || REC.plain_change)[L])}<p><b>${esc(T(REC.plain_when))}</b></p>
+  <h2>${H.scn}</h2><table class="rt"><tr><td>${H.up}</td><td class="n">${H.upv}</td></tr><tr><td>${H.dn}</td><td class="n">${H.dnv}</td></tr></table>
+  <h2>${H.fac}</h2><table class="rt">${FACT.factors.map(f => `<tr><td><b>${esc(T(f.name))}</b><br>${esc(T(f.now))}</td><td class="n">${eff(f)}</td></tr>`).join('')}</table>
+  <h2>${H.cal}</h2><table class="rt">${ev.map(e => `<tr><td class="n">${esc(T(e.when))}${e.confirmed ? '' : ` (${H.unc})`}</td><td><b>${esc(T(e.name))}</b><br>${esc(T(e.watch))}</td></tr>`).join('')}</table>
+  <p class="rfoot">${H.foot}</p>`;
 }
 function printReport() {
   let r = document.getElementById('report');
@@ -646,7 +651,7 @@ function execView() {
   <div class="panel" style="margin-top:14px"><h2>${W.change}</h2><ul class="risks">${W.c.map(x=>`<li>${x}</li>`).join('')}</ul></div>
   <div class="when">${W.when}</div>
   <p class="note">${W.note} · ${SPOT_D} · Alpha Vantage</p>
-  <button class="more" id="go-tre">${W.more}</button>
+  <button class="more" id="go-tre">${W.more}</button> <button class="more" id="pl-pdf" style="background:var(--panel2);color:var(--ink);border:1px solid var(--line)">${th?'ดาวน์โหลดรายงานผู้บริหาร PDF':'下载管理层PDF报告'}</button>
   ${SUB && (SUB.th || SUB.zh) ? `<div class="panel" style="margin-top:14px"><h2>${th?'รับสรุปทางอีเมลทุกเช้า (08:30 วันทำการ)':'每个工作日早上 08:30 接收邮件摘要'}</h2>
    <p class="note">${th?'เลือกภาษาได้ตอนสมัคร · ยกเลิกได้ทุกเมื่อจากลิงก์ท้ายอีเมล · อีเมลไม่มีตัวเลขของบริษัท':'订阅时可选择语言 · 可随时通过邮件底部链接退订 · 邮件不含公司数据'}</p>
    <div style="display:flex;gap:10px;flex-wrap:wrap">${SUB.th?`<a class="more" style="text-decoration:none;display:inline-block" href="${esc(SUB.th)}" target="_blank" rel="noopener">สมัครรับฉบับภาษาไทย</a>`:''}${SUB.zh?`<a class="more" style="text-decoration:none;display:inline-block" href="${esc(SUB.zh)}" target="_blank" rel="noopener">订阅中文版</a>`:''}</div></div>` : ''}</div>`;
@@ -680,7 +685,7 @@ function render() {
   document.getElementById('l-zh').setAttribute('aria-pressed', L === 'zh');
   const vx = document.getElementById('v-exec'), vt = document.getElementById('v-tre');
   vx.textContent = L === 'th' ? 'ผู้บริหาร' : '管理层'; vt.textContent = L === 'th' ? 'ทีม Treasury' : '财资团队';
-  const vp = document.getElementById('v-pl'); vp.textContent = L === 'th' ? 'Planner + รายงาน PDF' : '采购规划 + PDF报告';
+  const vp = document.getElementById('v-pl'); vp.textContent = L === 'th' ? 'Planner' : '采购规划';
   vx.setAttribute('aria-pressed', VIEW === 'exec'); vt.setAttribute('aria-pressed', VIEW === 'tre'); vp.setAttribute('aria-pressed', VIEW === 'pl');
   if (VIEW === 'exec') {
     curPair = 'CNYTHB'; curRange = '1Y';

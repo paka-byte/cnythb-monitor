@@ -77,7 +77,7 @@ DEADLINE = time.time() + 9 * 60
 
 def ask_gemini(key, models, prompt):
     last = None
-    for model in models[:3]:
+    for model in models[:4]:
         for wait in (0, 20):
             if time.time() > DEADLINE:
                 print("  time budget used up")

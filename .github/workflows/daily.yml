@@ -69,6 +69,7 @@ jobs:
           GEMINI_MODEL: "${{ vars.GEMINI_MODEL }}"
         run: python scripts/draft_recommendation.py
         continue-on-error: true
+        timeout-minutes: 30
       - name: Auto-publish (all checks passed)
         if: steps.done.outputs.skip != 'true' && steps.draft.outcome == 'success' && steps.draft.outputs.publish == 'true'
         env:

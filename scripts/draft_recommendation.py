@@ -88,8 +88,11 @@ def pick_model(key):
     def ver(n):
         return [int(x) for x in re.findall(r"\d+", n)] or [0]
     ranked = sorted(flash, key=ver, reverse=True)
-    print("Gemini models to try:", ranked[:3])
-    return ranked[:3]
+    # newest models are often overloaded (503): also try older stable Flash models, then Flash-Lite
+    lite = sorted([n for n in names if "flash" in n and "lite" in n and not any(b in n for b in bad[1:])], key=ver, reverse=True)
+    order = list(dict.fromkeys(ranked[:2] + [n for n in ranked if "2.5" in n or "2.0" in n][:2] + ranked[2:5] + lite[:1]))
+    print("Gemini models to try:", order)
+    return order
 
 
 def numbers(text):
@@ -114,7 +117,7 @@ def main():
     for attempt in range(3):  # redraft when a check fails, so one slip does not leave the site stale
         j, last = None, None
         for model in models:  # free tier is often busy (503): wait and retry, then fall back to the next model
-            for wait in (0, 20, 45):
+            for wait in (0, 25):
                 time.sleep(wait)
                 try:
                     j = http_json(MODEL_URL.format(model=model), params={"key": key}, retries=1, timeout=120, body={

@@ -3,17 +3,17 @@
  "rows": {
   "US Dollar Index (DXY)": {
    "label": "USD Broad Index (Fed) — ใช้แทน DXY",
-   "v": "123.99",
-   "prev": "124.10",
-   "date": "2026-11-27",
+   "v": "124.59",
+   "prev": "124.62",
+   "date": "2026-12-04",
    "src": "FRED DTWEXBGS",
    "stale": false
   },
   "US 10Y Treasury Yield": {
    "label": null,
-   "v": "5.08%",
-   "prev": "5.07%",
-   "date": "2026-12-03",
+   "v": "5.01%",
+   "prev": "5.08%",
+   "date": "2026-12-04",
    "src": "FRED DGS10",
    "stale": false
   },
@@ -47,5 +47,5 @@
    "stale": false
   }
  },
- "fred_updated": "2026-12-07T23:04+07:00"
+ "fred_updated": "2026-12-08T14:44+07:00"
 }

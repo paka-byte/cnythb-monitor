@@ -108,21 +108,31 @@ footer ul{padding-left:18px}
 #pl-pdf{background:var(--blu);color:#04101f;border:0;border-radius:8px;padding:12px 18px;font:inherit;font-weight:700;min-height:44px;cursor:pointer}
 #report{display:none}
 @media print{
-  @page{size:A4 portrait;margin:12mm}
+  @page{size:A4 portrait;margin:0}
   body.printing-report>*:not(#report){display:none!important}
-  body.printing-report{background:#fff;color:#111}
-  body.printing-report #report{display:block;font:12px/1.5 "IBM Plex Sans Thai","Noto Sans SC",system-ui,sans-serif;color:#111}
-  #report h1{font-size:20px;margin:0 0 4px}#report h2{font-size:14px;margin:14px 0 4px;border-bottom:1px solid #999;padding-bottom:2px;break-after:avoid}
-  #report .rmeta{color:#444;margin:0 0 8px}#report .big{font-size:15px;font-weight:700;margin:4px 0}
-  #report .rwarn{background:#fff3d6;border:1px solid #d9a400;padding:6px 8px;margin:8px 0}
-  #report table{width:100%;border-collapse:collapse;font-size:11px;break-inside:avoid}
-  #report th,#report td{border:1px solid #bbb;padding:3px 6px;text-align:left;color:#111}#report th{background:#eee;font-weight:700}
-  #report td.n{text-align:right;font-family:"IBM Plex Mono",ui-monospace,monospace;white-space:nowrap}
-  #report ul{margin:4px 0;padding-left:18px}
-  #report .rdec{border:2px solid #111;padding:10px 12px;margin:8px 0;break-inside:avoid}#report .rverb{font-size:22px;font-weight:700}
-  #report .rst td{border:0;border-right:1px solid #ccc}#report .rst td:last-child{border-right:0}
-  #report .rtwo{display:grid;grid-template-columns:1fr 1fr;gap:16px;break-inside:avoid}
-  #report .rfoot{color:#555;font-size:10px;margin-top:12px}#report tr{break-inside:avoid}
+  body.printing-report{background:#fff;color:#14213d;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.printing-report #report{display:block;width:210mm;height:296mm;overflow:hidden;font:12.5px/1.5 "IBM Plex Sans Thai","Noto Sans SC",system-ui,sans-serif;color:#14213d}
+  #report .rhead{background:#0b1f3a;color:#fff;padding:14px 12mm;display:flex;justify-content:space-between;align-items:center}
+  #report .rk{font-size:24px;font-weight:700;letter-spacing:.3px}#report .rsub{font-size:12px;opacity:.8}
+  #report .rwk{text-align:right;font-size:12px;font-weight:700}#report .rwk span{font-weight:400;font-size:10px;opacity:.75}
+  #report .rbody{padding:12px 12mm 0}
+  #report .rfac{display:grid;grid-template-columns:1fr 1fr;gap:3px 14px}#report .rfac b{display:inline-block;min-width:88px;font-size:11px}
+  #report .rdec{background:#fff4dc;border:2px solid #f0a500;border-radius:10px;padding:10px 14px;margin-bottom:8px}
+  #report .rtag{font-size:10px;font-weight:700;color:#9a6700;text-transform:uppercase}#report .rverb{font-size:34px;font-weight:800;line-height:1.15;color:#0b1f3a}
+  #report .ramt{font-size:14px;margin-top:2px}
+  #report .rstats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+  #report .rstats div{background:#f2f5fa;border-radius:8px;padding:6px 8px}#report .rstats span{display:block;font-size:9.5px;color:#556}
+  #report .rstats b{font-size:19px;display:block;font-family:"IBM Plex Mono",ui-monospace,monospace}#report .rstats i{font-size:9px;color:#778;font-style:normal}
+  #report .rup{color:#c0392b}#report .rdn{color:#1e8e5a}
+  #report .rbox{border:1px solid #d5dcea;border-radius:8px;padding:8px 11px;margin-bottom:9px;break-inside:avoid}
+  #report .rbox.g{border-left:4px solid #1e8e5a}#report .rbox.a{border-left:4px solid #f0a500}
+  #report .rbox h3{margin:0 0 4px;font-size:13.5px;color:#0b1f3a}
+  #report .rcols{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #report ul{margin:0;padding-left:15px}#report li{margin:2px 0}
+  #report .rev{padding:2px 0;border-bottom:1px dotted #ccd}#report .rev:last-child{border:0}#report .rev b{color:#9a6700}#report em{font-weight:400;font-style:normal;color:#889}
+  #report .rscn{display:grid;grid-template-columns:1fr 1fr;gap:8px}#report .rscn div{display:flex;justify-content:space-between;background:#f2f5fa;border-radius:6px;padding:6px 10px}#report .rscn b{font-family:"IBM Plex Mono",ui-monospace,monospace}
+  #report .rwarn{background:#fff3d6;border:1px solid #d9a400;border-radius:6px;padding:4px 8px;margin-bottom:6px;font-size:10px}
+  #report .rfoot{color:#667;font-size:9px;margin:4px 0 0}
 }
 @media(prefers-reduced-motion:no-preference){.act{animation:in .5s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
 </style>
@@ -503,49 +513,55 @@ function reportBar() {
   <p class="note" style="margin-top:10px">${th?'ถ้ายังเป็นค่าตัวอย่าง รายงานจะระบุว่าเป็นตัวอย่างสมมุติ':'报告中的付款额和远期数据来自本浏览器填写的表格;若仍为默认值,报告会注明为示例假设'}</p></div></section>`;
 }
 function reportHtml() {
-  const th = L === 'th', out = planOut(P), SL = REC.scenario_levels, ser = FX.CNYTHB;
+  const th = L === 'th', out = planOut(P), SL = REC.scenario_levels, ser = FX.CNYTHB, n = ser.length;
   const isSample = JSON.stringify(P) === JSON.stringify(SAMPLE_M);
   const sum3 = k => out.slice(0, 3).reduce((x, o) => x + o[k], 0);
   const BUY = out.reduce((x, o) => x + o.buy, 0), REM = sum3('net') - sum3('buy');
   const hi = (SL.bull - SPOT) * REM, lo = (SPOT - SL.bear) * REM, mil = v => fmt(v / 1e6, 2);
-  const ago = d => { const t = new Date(ser[ser.length - 1][0]); t.setDate(t.getDate() - d); const iso = t.toISOString().slice(0, 10); let v = ser[0][1]; for (const q of ser) { if (q[0] <= iso) v = q[1]; else break; } return v; };
-  const pct = v => `${v > 0 ? '+' : ''}${v.toFixed(1)}%`, c3 = (SPOT / ago(91) - 1) * 100, c12 = (SPOT / ago(365) - 1) * 100;
-  const pts = ser.slice(-260), lo_ = Math.min(...pts.map(q => q[1])), hi_ = Math.max(...pts.map(q => q[1]));
-  const xy = pts.map((q, i) => `${(i / (pts.length - 1) * 600).toFixed(1)},${(110 - (q[1] - lo_) / (hi_ - lo_ || 1) * 100).toFixed(1)}`).join(' ');
-  const svg = `<svg viewBox="0 0 600 120" width="100%" height="120" role="img"><polyline points="${xy}" fill="none" stroke="#c0392b" stroke-width="1.6"/><text x="2" y="10" font-size="9" fill="#555">${hi_.toFixed(2)}</text><text x="2" y="118" font-size="9" fill="#555">${lo_.toFixed(2)}</text></svg>`;
-  const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
-  const ev = (CALJ.timeline || []).filter(e => !e.iso || e.iso >= today).slice(0, 8);
+  const wk = ser.slice(-6), wChg = (SPOT / wk[0][1] - 1) * 100, wHi = Math.max(...wk.slice(1).map(q => q[1])), wLo = Math.min(...wk.slice(1).map(q => q[1]));
+  const m3 = (SPOT / ser[Math.max(0, n - 64)][1] - 1) * 100;
+  const sg = (v, d = 1) => `${v > 0 ? '+' : ''}${v.toFixed(d)}%`, cls = v => v > 0 ? 'rup' : v < 0 ? 'rdn' : '';
+  const pts = ser.slice(-65), lo_ = Math.min(...pts.map(q => q[1])), hi_ = Math.max(...pts.map(q => q[1])), W = 600, Hh = 104;
+  const X = i => (i / (pts.length - 1) * W).toFixed(1), Y = v => (Hh - 6 - (v - lo_) / (hi_ - lo_ || 1) * (Hh - 18)).toFixed(1);
+  const line = pts.map((q, i) => `${X(i)},${Y(q[1])}`).join(' '), wkStart = pts.length - 6;
+  const svg = `<svg viewBox="0 0 ${W} ${Hh}" width="100%" height="${Hh}" preserveAspectRatio="none"><rect x="${X(wkStart)}" y="0" width="${W - X(wkStart)}" height="${Hh}" fill="#fde9c8"/><polyline points="${line}" fill="none" stroke="#c0392b" stroke-width="1.8" vector-effect="non-scaling-stroke"/><circle cx="${W - 3}" cy="${Y(SPOT)}" r="3" fill="#c0392b"/><text x="3" y="11" font-size="10" fill="#667">${hi_.toFixed(2)}</text><text x="3" y="${Hh - 2}" font-size="10" fill="#667">${lo_.toFixed(2)}</text></svg>`;
+  const today = new Date(Date.now() + 7 * 3600e3), iso = d => d.toISOString().slice(0, 10), lim = new Date(today.getTime() + 10 * 864e5);
+  const up = (CALJ.timeline || []).filter(e => !e.iso || e.iso >= iso(today));
+  let ev = up.filter(e => e.iso && e.iso <= iso(lim)); if (ev.length < 2) ev = up; ev = ev.slice(0, 4);
+  const T0 = new Date(ser[n - 1][0]), T1 = new Date(ser[Math.max(0, n - 5)][0]);
+  const dm = d => d.toLocaleDateString(th ? 'th-TH' : 'zh-CN', {day: 'numeric', month: 'short', year: th ? 'numeric' : undefined});
   const H = th ? {
-    t: 'รายงานผู้บริหาร: คำแนะนำซื้อหยวน (CNYTHB)', d: 'วันที่จัดทำ', rd: 'คำแนะนำลงวันที่', rv: 'ทบทวนครั้งถัดไป', sp: 'ราคาวันนี้ (บาท ต่อ 1 หยวน)', c3: 'เทียบ 3 เดือนก่อน', c12: 'เทียบ 1 ปีก่อน', cost: 'หยวนแพงขึ้น',
-    amt: `ซื้อ <b>${mil(BUY)} ล้านหยวน</b> (ประมาณ <b>${mil(BUY * SPOT)} ล้านบาท</b>) ส่วนที่เหลือใน 3 เดือน <b>${mil(REM)} ล้านหยวน</b> รอตัดสินใจ ${esc(REC.review_date)}`,
-    ch: 'CNYTHB ย้อนหลัง 1 ปี (ขึ้น = ต้นทุนซื้อหยวนสูงขึ้น)', why: 'ทำไมต้องซื้อตอนนี้', half: 'ทำไมไม่ซื้อทั้งหมด', chg: 'อะไรจะทำให้เราเปลี่ยนใจ', fac: 'ปัจจัยที่ใช้พิจารณา', cal: 'ปฏิทินที่ต้องจับตา',
-    scn: `ส่วนที่ยังไม่ซื้อ (${mil(REM)} ล้านหยวน) จะเป็นอย่างไร`, up: `ถ้าหยวนขึ้นไป ${SL.bull.toFixed(2)} บาท`, upv: `จ่ายเพิ่ม ~${fmt(hi)} บาท`, dn: `ถ้าหยวนลงมา ${SL.bear.toFixed(2)} บาท`, dnv: `ประหยัด ~${fmt(lo)} บาท`,
-    fu: '▲ หยวนแพงขึ้น', fd: '▼ หยวนถูกลง', fm: '◆ ยังไม่ชัด', unc: 'ยังไม่ยืนยัน',
-    sample: 'ตัวเลขยอดใช้หยวนในรายงานนี้เป็นตัวอย่างสมมุติ ยังไม่ใช่ตัวเลขจริงของบริษัท', real: 'ยอดใช้หยวนและ forward มาจากตัวเลขที่ผู้จัดทำกรอกใน Planner',
-    foot: 'ระดับราคาเป็นสมมติฐานเพื่อให้เห็นขนาดผลกระทบ ไม่ใช่การพยากรณ์ · ราคาซื้อจริงขึ้นกับ quote ธนาคาร · คำแนะนำร่างโดย AI จากข้อมูลสาธารณะ เป็นเครื่องมือช่วยตัดสินใจ ไม่ใช่คำแนะนำการลงทุน และไม่มีการส่งคำสั่งซื้อขาย'
+    k: 'สรุปประจำสัปดาห์', rec: 'คำแนะนำลงวันที่', sub: 'ค่าเงินหยวน–บาท (CNYTHB) สำหรับผู้บริหาร', wk: 'สัปดาห์', as: 'ข้อมูลถึง', tag: 'คำแนะนำสัปดาห์นี้',
+    amt: `ซื้อ <b>${mil(BUY)} ล้านหยวน</b> ≈ <b>${mil(BUY * SPOT)} ล้านบาท</b><br>ส่วนที่เหลือใน 3 เดือน ${mil(REM)} ล้านหยวน — รอตัดสินใจ ${esc(REC.review_date)}`,
+    s1: 'ราคาวันนี้', u1: 'บาท / 1 หยวน', s2: 'ทั้งสัปดาห์', s3: 'สูง–ต่ำสัปดาห์', s4: '3 เดือน', cost: '＋ = หยวนแพงขึ้น',
+    ch: 'CNYTHB 3 เดือนล่าสุด · แถบส้ม = สัปดาห์นี้', why: 'ทำไมต้องซื้อตอนนี้', half: 'ทำไมไม่ซื้อทั้งหมด', cal: 'สัปดาห์ข้างหน้าต้องจับตา', chg: 'ถ้าเกิดแบบนี้ เราจะทำอะไร',
+    fac: 'ปัจจัยที่ใช้พิจารณา', fu: '▲ หยวนแพงขึ้น', fd: '▼ หยวนถูกลง', fm: '◆ ยังไม่ชัด',
+    scn: `ส่วนที่ยังไม่ซื้อ ${mil(REM)} ล้านหยวน`, up: `หยวนขึ้นไป ${SL.bull.toFixed(2)}`, upv: `จ่ายเพิ่ม ~${fmt(hi)} บาท`, dn: `หยวนลงมา ${SL.bear.toFixed(2)}`, dnv: `ประหยัด ~${fmt(lo)} บาท`, unc: 'ยังไม่ยืนยัน',
+    sample: 'ยอดใช้หยวนเป็นตัวอย่างสมมุติ ไม่ใช่ตัวเลขจริงของบริษัท',
+    foot: 'ระดับราคาเป็นสมมติฐานเพื่อดูขนาดผลกระทบ ไม่ใช่การพยากรณ์ · ราคาจริงขึ้นกับ quote ธนาคาร · คำแนะนำร่างโดย AI จากข้อมูลสาธารณะ ใช้ช่วยตัดสินใจ ไม่ใช่คำแนะนำการลงทุน'
   } : {
-    t: '管理层报告:购汇建议 (CNYTHB)', d: '制作日期', rd: '建议日期', rv: '下次复核', sp: '今日汇率(泰铢/1人民币)', c3: '较3个月前', c12: '较1年前', cost: '人民币变贵',
-    amt: `买入 <b>${mil(BUY)} 百万人民币</b>(约 <b>${mil(BUY * SPOT)} 百万泰铢</b>),3个月内剩余 <b>${mil(REM)} 百万人民币</b> 于 ${esc(REC.review_date)} 再决定`,
-    ch: 'CNYTHB近1年走势(上升 = 购汇成本上升)', why: '为什么现在买', half: '为什么不全部买', chg: '什么情况会改变决定', fac: '考虑因素', cal: '需关注的事件',
-    scn: `尚未买入的部分(${mil(REM)} 百万人民币)会怎样`, up: `若人民币涨至 ${SL.bull.toFixed(2)} 泰铢`, upv: `多付约 ${fmt(hi)} 泰铢`, dn: `若人民币跌至 ${SL.bear.toFixed(2)} 泰铢`, dnv: `节省约 ${fmt(lo)} 泰铢`,
-    fu: '▲ 人民币变贵', fd: '▼ 人民币变便宜', fm: '◆ 尚不明确', unc: '未确认',
-    sample: '本报告中的人民币用量为示例假设,并非公司实际数字。', real: '人民币用量和远期数据来自制作人在采购规划页填写的数字。',
-    foot: '价位为说明影响规模的假设,并非预测 · 实际价格以银行报价为准 · 建议由AI基于公开数据起草,仅作决策辅助,不构成投资建议,不执行任何交易'
+    k: '每周简报', rec: '建议日期', sub: '人民币/泰铢 (CNYTHB) 管理层版', wk: '本周', as: '数据截至', tag: '本周建议',
+    amt: `买入 <b>${mil(BUY)} 百万人民币</b> ≈ <b>${mil(BUY * SPOT)} 百万泰铢</b><br>3个月内剩余 ${mil(REM)} 百万人民币 — ${esc(REC.review_date)} 再决定`,
+    s1: '今日汇率', u1: '泰铢 / 1人民币', s2: '本周变动', s3: '本周高–低', s4: '3个月', cost: '＋ = 人民币变贵',
+    ch: 'CNYTHB近3个月走势 · 橙色区 = 本周', why: '为什么现在买', half: '为什么不全部买', cal: '未来一周需关注', chg: '如果发生这些情况,我们怎么做',
+    fac: '考虑因素', fu: '▲ 人民币变贵', fd: '▼ 人民币变便宜', fm: '◆ 尚不明确',
+    scn: `尚未买入 ${mil(REM)} 百万人民币`, up: `人民币涨至 ${SL.bull.toFixed(2)}`, upv: `多付约 ${fmt(hi)} 泰铢`, dn: `人民币跌至 ${SL.bear.toFixed(2)}`, dnv: `节省约 ${fmt(lo)} 泰铢`, unc: '未确认',
+    sample: '人民币用量为示例假设,并非公司实际数字。',
+    foot: '价位为说明影响规模的假设,并非预测 · 实际价格以银行报价为准 · 建议由AI基于公开数据起草,仅作决策辅助,不构成投资建议'
   };
-  const ul = a => `<ul>${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
-  const eff = f => f.effect === 'up' ? H.fu : f.effect === 'down' ? H.fd : H.fm;
-  return `<h1>${H.t}</h1>
-  <p class="rmeta">${H.d}: ${new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)} · ${H.rd}: ${esc(REC.date)} · ${H.rv}: ${esc(REC.review_date)}</p>
-  <div class="rdec"><div class="rverb">${esc(T(REC.verb))}</div><p class="big">${H.amt}</p>
-   <table class="rt rst"><tr><td>${H.sp}<br><b class="n">${SPOT.toFixed(2)}</b></td><td>${H.c3}<br><b class="n">${pct(c3)}</b> ${H.cost}</td><td>${H.c12}<br><b class="n">${pct(c12)}</b> ${H.cost}</td></tr></table>
-   <p class="rwarn">⚑ ${isSample ? H.sample : H.real}</p></div>
-  <h2>${H.ch}</h2>${svg}
-  <div class="rtwo"><div><h2>${H.why}</h2>${ul(REC.plain_why[L])}</div><div><h2>${H.half}</h2>${ul(REC.plain_why_half[L])}</div></div>
-  <h2>${H.chg}</h2>${ul((REC.plain_triggers || REC.plain_change)[L])}<p><b>${esc(T(REC.plain_when))}</b></p>
-  <h2>${H.scn}</h2><table class="rt"><tr><td>${H.up}</td><td class="n">${H.upv}</td></tr><tr><td>${H.dn}</td><td class="n">${H.dnv}</td></tr></table>
-  <h2>${H.fac}</h2><table class="rt">${FACT.factors.map(f => `<tr><td><b>${esc(T(f.name))}</b><br>${esc(T(f.now))}</td><td class="n">${eff(f)}</td></tr>`).join('')}</table>
-  <h2>${H.cal}</h2><table class="rt">${ev.map(e => `<tr><td class="n">${esc(T(e.when))}${e.confirmed ? '' : ` (${H.unc})`}</td><td><b>${esc(T(e.name))}</b><br>${esc(T(e.watch))}</td></tr>`).join('')}</table>
-  <p class="rfoot">${H.foot}</p>`;
+  const li = a => a.map(x => `<li>${esc(x)}</li>`).join('');
+  return `<div class="rhead"><div><div class="rk">${H.k}</div><div class="rsub">${H.sub}</div></div><div class="rwk">${H.wk} ${dm(T1)} – ${dm(T0)}<br><span>${H.as} ${ser[n - 1][0]} · ${H.rec} ${esc(REC.date)}</span></div></div>
+  <div class="rbody">
+  <div class="rdec"><div class="rtag">${H.tag}</div><div class="rverb">${esc(T(REC.verb))}</div><div class="ramt">${H.amt}</div></div>
+  <div class="rstats"><div><span>${H.s1}</span><b>${SPOT.toFixed(2)}</b><i>${H.u1}</i></div><div><span>${H.s2}</span><b class="${cls(wChg)}">${sg(wChg, 2)}</b><i>${H.cost}</i></div><div><span>${H.s3}</span><b>${wLo.toFixed(2)}–${wHi.toFixed(2)}</b><i>${H.u1}</i></div><div><span>${H.s4}</span><b class="${cls(m3)}">${sg(m3)}</b><i>${H.cost}</i></div></div>
+  <div class="rbox"><h3>${H.ch}</h3>${svg}</div>
+  <div class="rcols"><div class="rbox g"><h3>${H.why}</h3><ul>${li(REC.plain_why[L])}</ul></div><div class="rbox a"><h3>${H.half}</h3><ul>${li(REC.plain_why_half[L])}</ul></div></div>
+  <div class="rbox"><h3>${H.fac}</h3><div class="rfac">${FACT.factors.map(f => `<div><b class="${f.effect === 'up' ? 'rup' : f.effect === 'down' ? 'rdn' : ''}">${f.effect === 'up' ? H.fu : f.effect === 'down' ? H.fd : H.fm}</b> ${esc(T(f.name))}</div>`).join('')}</div></div>
+  <div class="rcols"><div class="rbox"><h3>${H.cal}</h3>${ev.map(e => `<div class="rev"><b>${esc(T(e.when))}${e.confirmed ? '' : ` <em>(${H.unc})`}</em></b> ${esc(T(e.name))}</div>`).join('')}</div>
+   <div class="rbox"><h3>${H.chg}</h3><ul>${li((REC.plain_triggers || REC.plain_change)[L])}</ul></div></div>
+  <div class="rbox"><h3>${H.scn}</h3><div class="rscn"><div><span>${H.up}</span><b class="rup">${H.upv}</b></div><div><span>${H.dn}</span><b class="rdn">${H.dnv}</b></div></div></div>
+  ${isSample ? `<div class="rwarn">⚑ ${H.sample}</div>` : ''}
+  <p class="rfoot">${H.foot}</p></div>`;
 }
 function printReport() {
   let r = document.getElementById('report');

@@ -19,16 +19,16 @@
   },
   "Brent Crude": {
    "label": null,
-   "v": "$98.28",
-   "prev": "$99.13",
-   "date": "2026-12-01",
+   "v": "$101.36",
+   "prev": "$95.19",
+   "date": "2026-12-08",
    "src": "FRED DCOILBRENTEU",
    "stale": false
   },
   "Federal Funds Rate": {
    "v": "3.75–4.00%",
    "prev": null,
-   "date": "2026-12-08",
+   "date": "2026-12-09",
    "src": "FRED DFEDTARL/DFEDTARU",
    "stale": false
   },
@@ -47,5 +47,5 @@
    "stale": false
   }
  },
- "fred_updated": "2026-12-09T13:47+07:00"
+ "fred_updated": "2026-12-10T01:19+07:00"
 }

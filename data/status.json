@@ -2,16 +2,16 @@
  "fx": {
   "ok": true,
   "detail": "last close 2026-12-08",
-  "at": "2026-12-09T13:47+07:00"
+  "at": "2026-12-10T01:19+07:00"
  },
  "fred": {
   "ok": true,
   "detail": "ok",
-  "at": "2026-12-09T13:47+07:00"
+  "at": "2026-12-10T01:19+07:00"
  },
  "research": {
   "ok": true,
   "detail": "0 China figures updated, 0 rejected by checks, 0 calendar/FOMC items updated",
-  "at": "2026-12-09T13:57+07:00"
+  "at": "2026-12-10T01:28+07:00"
  }
 }

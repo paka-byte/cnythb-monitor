@@ -1,14 +1,14 @@
 {
  "us_fomc": {
-  "v": "next FOMC meeting Dec 8-9, 2026",
+  "v": "next FOMC meeting Jan 25-26, 2027",
   "prev": null,
   "cons": null,
   "date": "",
   "src": "Fed calendar",
-  "published": "2026-11-28",
+  "published": "2026-12-11",
   "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
   "auto": true,
-  "checked": "2026-11-28"
+  "checked": "2026-12-11"
  },
  "cn_pmi": {
   "v": "49.4",

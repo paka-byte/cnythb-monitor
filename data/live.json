@@ -13,7 +13,7 @@
    "label": null,
    "v": "5.01%",
    "prev": "5.01%",
-   "date": "2026-12-07",
+   "date": "2026-12-08",
    "src": "FRED DGS10",
    "stale": false
   },
@@ -33,9 +33,9 @@
    "stale": false
   },
   "US CPI (m/m)": {
-   "v": "+0.4% m/m",
-   "prev": "+0.6%",
-   "date": "2026-10",
+   "v": "-0.1% m/m",
+   "prev": "+0.4%",
+   "date": "2026-11",
    "src": "FRED CPIAUCSL",
    "stale": false
   },
@@ -47,5 +47,5 @@
    "stale": false
   }
  },
- "fred_updated": "2026-12-10T01:19+07:00"
+ "fred_updated": "2026-12-11T03:04+07:00"
 }

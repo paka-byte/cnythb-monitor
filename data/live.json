@@ -11,9 +11,9 @@
   },
   "US 10Y Treasury Yield": {
    "label": null,
-   "v": "4.92%",
-   "prev": "5.01%",
-   "date": "2026-12-09",
+   "v": "4.93%",
+   "prev": "4.92%",
+   "date": "2026-12-10",
    "src": "FRED DGS10",
    "stale": false
   },
@@ -47,5 +47,5 @@
    "stale": false
   }
  },
- "fred_updated": "2026-12-11T22:52+07:00"
+ "fred_updated": "2026-12-12T04:19+07:00"
 }
